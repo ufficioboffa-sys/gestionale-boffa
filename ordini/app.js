@@ -110,13 +110,18 @@
 		setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 600); }, Math.max(0, 2500 - t0));
 	}
 	function load(quiet) {
-		if (!S.data && !quiet) { scheletro(); setTimeout(splashOut, 3200); }
+		if (!S.data && !quiet) {
+			// si apre subito con l'ultima copia salvata su questo dispositivo, poi si aggiorna da sola
+			var cc = null; try { cc = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (x) {}
+			if (cc && cc.ordini) { S.data = cc; S.lastJ = JSON.stringify(cc); if (!S.mese) S.mese = today().slice(0, 7); if (!OWNER) C.struttura = cc.struttura; render(); splashOut(); quiet = true; }
+			else { scheletro(); setTimeout(splashOut, 3200); }
+		}
 		return api(OWNER ? '/admin' : '/dir').then(function (d) {
 			offline(false);
 			var js = JSON.stringify(d);
 			if (quiet && S.data && js === S.lastJ) return; // niente di nuovo: non ridisegno, nessuno sfarfallio
 			S.lastJ = js;
-			if (!OWNER) try { localStorage.setItem(CKEY, js); } catch (e) {}
+			try { localStorage.setItem(CKEY, js); } catch (e) {}
 			var prima = S.data ? nonLetti().map(function (x) { return x.e.ts; }) : null;
 			S.data = d;
 			if (prima) { var nuovi = nonLetti().filter(function (x) { return prima.indexOf(x.e.ts) < 0; }); if (nuovi.length) { S.ring = true; toast(nuovi[0].e.testo + ' · ' + nomeAvviso(nuovi[0].o)); } }

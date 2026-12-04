@@ -1,7 +1,7 @@
 // Boffa Gestionale · Modulo Magazzino noleggio
 // Stessa grafica e stessa cornice dello Staffing (ordini/app.css): barra in alto e menu restano fermi,
 // a ogni cambio si sostituisce solo il contenuto. Dati: database Supabase (tabelle in /database).
-import { sb, accesso, esci } from '/accesso.js';
+import { sb, accesso, esci, prepara } from '/accesso.js?v=43957fd5ff';
 
 let ME = { nome: '', email: '', ruolo: '' };
 const LOGO='/assets/logo-riga-bianco.svg';
@@ -345,6 +345,7 @@ const UID=uuid=>{const l=LUO[uuid];if(!l)return null;if(l.tipo==='magazzino')ret
 const LID=ui=>{if(isM(ui))return ui;if(ui==='dis')return DIS&&DIS.uuid;const s=ST.find(x=>x.id===ui);return s&&s.uuid};
 const DT=d=>{const x=new Date(d),oggi=new Date();if(x.toDateString()===oggi.toDateString())return 'oggi';return x.toLocaleDateString('it-IT',{day:'numeric',month:'short'})};
 
+const MK='gx-cache-magazzino';
 async function load(){
  const q=await Promise.all([
   sb.from('luoghi').select('*').order('ordine'),
@@ -355,7 +356,14 @@ async function load(){
   sb.from('causali').select('*').order('ordine'),
   sb.from('giacenze').select('*'),
   sb.from('movimenti').select('*,movimenti_unita(unita_id)').order('data',{ascending:false}).limit(300)]);
- const [lu,ca,ar,un,ub,cau,gi,mv]=q.map(must);
+ const raw=q.map(must),js=JSON.stringify(raw);
+ if(js===load.ultimo)return false; // niente di nuovo: non si ridisegna
+ load.ultimo=js;try{localStorage.setItem(MK,js)}catch{}
+ build(raw);return true}
+/* l'ultima copia salvata su questo dispositivo: la pagina si apre subito e poi si aggiorna */
+function daCopia(){try{const js=localStorage.getItem(MK);if(!js)return false;load.ultimo=js;build(JSON.parse(js));return true}catch{return false}}
+function build(raw){
+ const [lu,ca,ar,un,ub,cau,gi,mv]=raw;
  LUO={};lu.forEach(l=>LUO[l.id]=l);
  MAG=lu.filter(l=>l.tipo==='magazzino'&&l.attivo).map((l,i)=>({id:l.id,nome:l.nome,luogo:'Magazzino',c:PAL[i%PAL.length]}));
  ST=lu.filter(l=>TIPO2ST[l.tipo]).map(l=>{const k=TIPO2ST[l.tipo];return {id:k,uuid:l.id,nome:l.nome,c:STDEF[k].c}});
@@ -397,8 +405,11 @@ function splashOut(){const sp=document.getElementById('bop-splash');if(!sp||sp.d
  setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),600)},Math.max(0,2500-performance.now()))}
 accesso({ruoli:['amministratore','magazzino'],pronto:async({session,profilo})=>{
  ME={nome:profilo.nome,email:session.user.email,ruolo:profilo.ruolo};
- cornice();scheletro();
- try{await load();cornice();render()}
- catch(e){console.error(e);swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`)}
- splashOut()}});
+ const copia=daCopia();
+ cornice();if(copia){render();splashOut()}else scheletro();
+ try{if(await load()||!copia){cornice();render()}}
+ catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
+ splashOut();prepara(['/','/ordini/app.min.js?v=4c87161b1f']);
+ // tornando sulla pagina dopo un po', i dati si aggiornano da soli
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!root.querySelector('.bop-sheet-bg'))load().then(n=>{if(n){cornice();render()}}).catch(()=>{})})}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

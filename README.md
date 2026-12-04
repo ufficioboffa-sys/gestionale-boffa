@@ -25,3 +25,11 @@ Gestionale unico di Boffa Eventi. Moduli attivi: **Staffing** (ordini delle stru
 - `sw.js` notifiche e funzionamento con rete debole
 - `config.js` indirizzo del database e chiave pubblicabile
 - `database/` descrizione delle tabelle
+- `accesso.js`, `accesso.css` accesso comune (email e password, ruolo)
+- `vendor/supabase.js` libreria del database ridotta (solo accesso e tabelle), `fonts/` font del brand
+- `css/gestionale.min.css`, `*.min.js` versioni compresse generate da `build.py`
+
+## Dopo ogni modifica al codice
+Lanciare `python3 build.py` prima del commit: comprime i file e aggiorna le impronte `?v=…`.
+Il telefono tiene in memoria i file e li riscarica solo quando l'impronta cambia, così l'app si apre subito.
+Le pagine si aprono con l'ultima copia dei dati salvata sul dispositivo e si aggiornano da sole in pochi istanti.
