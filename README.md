@@ -1,6 +1,6 @@
 # Boffa Gestionale
 
-Gestionale unico di Boffa Eventi. Un modulo alla volta: oggi **Magazzino noleggio**, poi Ordini delle strutture, Persone e turni.
+Gestionale unico di Boffa Eventi. Moduli attivi: **Staffing** (ordini delle strutture, area del titolare e aree riservate) e **Magazzino noleggio**. Prossimi: accessi personali delle strutture, Persone e turni.
 
 - **Dati:** Supabase (PostgreSQL), progetto `gestionale-boffa`.
 - **App:** pagine statiche (HTML + JavaScript), pubblicate da Vercel. Ogni modifica su questo repository va online da sola.
@@ -11,8 +11,17 @@ Gestionale unico di Boffa Eventi. Un modulo alla volta: oggi **Magazzino noleggi
 - **Aggiungere una persona:** Supabase › Authentication › Users › *Add user* (email e password), poi assegnare il ruolo nella tabella `profili` (Table Editor).
 - **Copia dei dati:** app › Gestione › *Scarica una copia dei dati* (JSON con tutte le tabelle).
 
+## Indirizzi
+- `/` ingresso con email e password → Staffing (titolare)
+- `/magazzino/` Magazzino noleggio
+- `/s/CODICE` area riservata di una struttura (link segreto, stesso codice del vecchio plugin)
+
 ## File
-- `index.html` grafica e struttura
-- `app.js` funzionamento dell'app
+- `index.html`, `avvio.js` ingresso e area del titolare
+- `s.html`, `struttura.js` area riservata delle strutture
+- `ordini/` interfaccia Staffing (stessa del plugin Boffa Ordini v2.8)
+- `magazzino/` interfaccia Magazzino
+- `supabase/functions/ordini/` motore Staffing (regole degli ordini, notifiche app)
+- `sw.js` notifiche e funzionamento con rete debole
 - `config.js` indirizzo del database e chiave pubblicabile
 - `database/` descrizione delle tabelle

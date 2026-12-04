@@ -1,7 +1,7 @@
 // Boffa Gestionale · Modulo Magazzino noleggio
 // Interfaccia: stessa grafica della bozza approvata. Dati: database Supabase (tabelle in /database).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY } from '/config.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let ME = { nome: '', email: '', ruolo: '' };
