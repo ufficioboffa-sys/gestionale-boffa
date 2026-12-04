@@ -1,7 +1,7 @@
 // Boffa Gestionale · Modulo Magazzino noleggio
 // Stessa grafica e stessa cornice dello Staffing (ordini/app.css): barra in alto e menu restano fermi,
 // a ogni cambio si sostituisce solo il contenuto. Dati: database Supabase (tabelle in /database).
-import { sb, accesso, esci, prepara } from '/accesso.js?v=43957fd5ff';
+import { sb, accesso, esci, prepara } from '/accesso.js?v=cd8a3d3c8d';
 
 let ME = { nome: '', email: '', ruolo: '' };
 const LOGO='/assets/logo-riga-bianco.svg';
@@ -356,7 +356,7 @@ async function load(){
   sb.from('causali').select('*').order('ordine'),
   sb.from('giacenze').select('*'),
   sb.from('movimenti').select('*,movimenti_unita(unita_id)').order('data',{ascending:false}).limit(300)]);
- const raw=q.map(must),js=JSON.stringify(raw);
+ const raw=q.map(must),js=JSON.stringify(raw);load.t=Date.now();
  if(js===load.ultimo)return false; // niente di nuovo: non si ridisegna
  load.ultimo=js;try{localStorage.setItem(MK,js)}catch{}
  build(raw);return true}
@@ -411,5 +411,5 @@ accesso({ruoli:['amministratore','magazzino'],pronto:async({session,profilo})=>{
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
  splashOut();prepara(['/','/ordini/app.min.js?v=4c87161b1f']);
  // tornando sulla pagina dopo un po', i dati si aggiornano da soli
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!root.querySelector('.bop-sheet-bg'))load().then(n=>{if(n){cornice();render()}}).catch(()=>{})})}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-(load.t||0)>30000&&!root.querySelector('.bop-sheet-bg'))load().then(n=>{if(n){cornice();render()}}).catch(()=>{})})}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

@@ -28,7 +28,7 @@ function login(gx, msg = '') {
    (i dati restano comunque protetti dal database: senza il ruolo giusto non arriva nulla). */
 export function accesso({ ruoli, vai = {}, pronto }) {
   const gx = document.getElementById('gx');
-  let avviato = false;
+  let avviato = false, inCorso = false;
   const salta = (p) => { if (vai[p.ruolo]) { location.replace(vai[p.ruolo]); return true; } return false; };
   async function profilo(session) {
     const { data: p } = await sb.from('profili').select('ruolo,attivo,nome').eq('user_id', session.user.id).maybeSingle();
@@ -45,14 +45,16 @@ export function accesso({ ruoli, vai = {}, pronto }) {
   }
   async function entra(session) {
     if (!session) { if (avviato) return location.reload(); return login(gx); }
-    if (avviato) return;
+    if (avviato || inCorso) return; // all'apertura arrivano due avvisi uguali: si parte una volta sola
     let c = null; try { c = JSON.parse(sessionStorage.getItem(PK) || 'null'); } catch {}
     if (c && c.id === session.user.id && c.attivo && ruoli.includes(c.ruolo)) {
       parti(session, c);
       profilo(session).then(p => { if (!p || !p.attivo || !ruoli.includes(p.ruolo)) { sessionStorage.removeItem(PK); location.reload(); } }).catch(() => {});
       return;
     }
-    const p = await profilo(session);
+    inCorso = true;
+    const p = await profilo(session).finally(() => { inCorso = false; });
+    if (avviato) return;
     if (!p || !p.attivo) { await sb.auth.signOut(); return login(gx, 'Questo accesso non è abilitato.'); }
     if (!ruoli.includes(p.ruolo)) { if (salta(p)) return; await sb.auth.signOut(); return login(gx, 'Questo accesso non è abilitato.'); }
     parti(session, p);
