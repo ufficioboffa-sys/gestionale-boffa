@@ -106,7 +106,7 @@
 	function splashOut() {
 		var sp = document.getElementById('bop-splash'); if (!sp || sp.dataset.out) return;
 		sp.dataset.out = '1';
-		var resta = (+sp.dataset.t0 || 0) + 2800 - performance.now(); // la B si apre solo quando ha finito di comporsi
+		var resta = (+sp.dataset.t0 || 0) + 3100 - performance.now(); // la B si apre solo a disegno finito, dopo un giro intero della barretta sotto
 		setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 600); }, Math.max(0, resta));
 	}
 	function load(quiet) {
@@ -130,7 +130,7 @@
 			if (!OWNER) C.struttura = d.struttura;
 			if (!S.wiz && !S.sheet) render();
 			splashOut();
-			if (!quiet && !lsGet(guidaKey())) setTimeout(guida, document.getElementById('bop-splash') ? Math.max(400, (+document.getElementById('bop-splash').dataset.t0 || 0) + 3400 - performance.now()) : 0);
+			if (!quiet && !lsGet(guidaKey())) setTimeout(guida, document.getElementById('bop-splash') ? Math.max(400, (+document.getElementById('bop-splash').dataset.t0 || 0) + 3700 - performance.now()) : 0);
 			else if (S.sheet && S.sheet.type === 'ordine' && !S.sheet.dirty) { var o = find(S.sheet.id); if (o) { S.sheet.o = o; renderSheet(); } }
 		}).catch(function (e) {
 			if (!S.data && !OWNER) { var c = null; try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (x) {} if (c && c.ordini) { S.data = c; if (!S.mese) S.mese = today().slice(0, 7); render(); splashOut(); offline(true); return; } }
