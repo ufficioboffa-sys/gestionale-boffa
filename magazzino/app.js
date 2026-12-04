@@ -1,7 +1,7 @@
 // Boffa Gestionale · Modulo Magazzino noleggio
 // Stessa grafica e stessa cornice dello Staffing (ordini/app.css): barra in alto e menu restano fermi,
 // a ogni cambio si sostituisce solo il contenuto. Dati: database Supabase (tabelle in /database).
-import { sb, accesso, esci, prepara } from '/accesso.js?v=cd8a3d3c8d';
+import { sb, accesso, esci, prepara } from '/accesso.js?v=02a9bff1b6';
 
 let ME = { nome: '', email: '', ruolo: '' };
 const LOGO='/assets/logo-riga-bianco.svg';
@@ -402,14 +402,14 @@ async function salva(fn,msg,dopo){
 
 // ---------------- Accesso (comune a tutto il gestionale) ----------------
 function splashOut(){const sp=document.getElementById('bop-splash');if(!sp||sp.dataset.out)return;sp.dataset.out='1';
- setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),600)},Math.max(0,2500-performance.now()))}
+ setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),600)},Math.max(0,(+sp.dataset.t0||0)+2800-performance.now()))}
 accesso({ruoli:['amministratore','magazzino'],pronto:async({session,profilo})=>{
  ME={nome:profilo.nome,email:session.user.email,ruolo:profilo.ruolo};
  const copia=daCopia();
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=4c87161b1f']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=53f1b7d17a']);
  // tornando sulla pagina dopo un po', i dati si aggiornano da soli
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-(load.t||0)>30000&&!root.querySelector('.bop-sheet-bg'))load().then(n=>{if(n){cornice();render()}}).catch(()=>{})})}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

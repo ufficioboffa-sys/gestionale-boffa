@@ -1,5 +1,5 @@
 // Boffa Gestionale · ingresso e area Staffing del titolare
-import { accesso, esci, token, prepara, REST_ORDINI } from '/accesso.js?v=cd8a3d3c8d';
+import { accesso, esci, token, prepara, REST_ORDINI } from '/accesso.js?v=02a9bff1b6';
 
 // impostazioni (eventi, ruoli, chiave notifiche): si chiedono subito, mentre si controlla l'accesso,
 // e l'ultima copia permette di aprire senza aspettarle
@@ -15,6 +15,6 @@ accesso({ ruoli: ['amministratore'], vai: { magazzino: '/magazzino/' }, pronto: 
   cfg.oggi = ''; // la data di oggi la calcola il telefono
   window.BOP = { mode: 'owner', rest: REST_ORDINI, eventi: cfg.eventi, ruoli: cfg.ruoli, maxTurni: cfg.maxTurni, oggi: cfg.oggi,
     logo: '/assets/logo-riga-bianco.svg', vapid: cfg.vapid, sw: '/sw.js', token, esci };
-  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=4c87161b1f'; document.body.appendChild(s);
-  prepara(['/magazzino/', '/magazzino/app.min.js?v=ff3afa84bf']);
+  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=53f1b7d17a'; document.body.appendChild(s);
+  prepara(['/magazzino/', '/magazzino/app.min.js?v=8174bdc3a3']);
 } });

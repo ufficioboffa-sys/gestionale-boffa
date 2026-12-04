@@ -39,7 +39,7 @@ export function accesso({ ruoli, vai = {}, pronto }) {
     avviato = true; gx.innerHTML = ''; document.documentElement.classList.remove('gx-out');
     // la B di apertura solo al primo ingresso: passando da una sezione all'altra non si ripete
     const t = document.getElementById('splash');
-    if (t && !sessionStorage.getItem('gx-dentro')) document.body.insertAdjacentHTML('afterbegin', t.innerHTML);
+    if (t && !sessionStorage.getItem('gx-dentro')) { document.body.insertAdjacentHTML('afterbegin', t.innerHTML); document.getElementById('bop-splash').dataset.t0 = performance.now(); }
     try { sessionStorage.setItem('gx-dentro', '1'); } catch {}
     pronto({ session, profilo: p });
   }
