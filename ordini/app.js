@@ -131,7 +131,7 @@
 			if (!S.data && !OWNER) { var c = null; try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (x) {} if (c && c.ordini) { S.data = c; if (!S.mese) S.mese = today().slice(0, 7); render(); splashOut(); offline(true); return; } }
 			else if (/assente/.test(e.message)) { offline(true); return; }
 			splashOut();
-			if (!quiet) { root.innerHTML = ''; add(root, h('div', { class: 'bop-gate' }, h('img', { src: C.logo, alt: 'Boffa Eventi' }), h('h1', { text: 'Non disponibile' }), h('p', { text: e.message }), h('div', { style: 'margin-top:24px' }, h('button', { class: 'btn ghost', onclick: function () { load(); } }, 'Riprova')))); }
+			if (!quiet) { root.innerHTML = ''; SH = null; add(root, h('div', { class: 'bop-gate' }, h('img', { src: C.logo, alt: 'Boffa Eventi' }), h('h1', { text: 'Non disponibile' }), h('p', { text: e.message }), h('div', { style: 'margin-top:24px' }, h('button', { class: 'btn ghost', onclick: function () { load(); } }, 'Riprova')))); }
 		});
 	}
 	function find(id) { return (S.data.ordini || []).filter(function (o) { return o.id === id; })[0]; }
@@ -292,20 +292,36 @@
 	function scheletro() {
 		if (S.data || root.querySelector('.bop-skel')) return;
 		var r = function (c) { return h('i', { class: 'sk ' + c }); };
-		root.innerHTML = '';
-		add(root, h('main', { class: 'bop-main bop-skel', 'aria-busy': 'true', 'aria-label': 'Caricamento' },
-			r('l1'), r('t1'), r('hero'), h('div', { class: 'sk-row' }, r('k'), r('k')), r('l1'), r('row'), r('row'), r('row')));
+		var sh = shell();
+		var sk = h('main', { class: 'bop-main bop-skel', 'aria-busy': 'true', 'aria-label': 'Caricamento' },
+			r('l1'), r('t1'), r('hero'), h('div', { class: 'sk-row' }, r('k'), r('k')), r('l1'), r('row'), r('row'), r('row'));
+		root.replaceChild(sk, sh.main); sh.main = sk;
 	}
+	/* la cornice (barra in alto e menu) resta ferma: a ogni cambio si sostituisce solo il contenuto */
+	var SH = null;
+	function shell() {
+		if (SH && SH.top.parentNode === root) return SH;
+		var top = root.querySelector(':scope > .bop-top'), r = top && top.querySelector('.top-r'), main = root.querySelector(':scope > .bop-main');
+		if (top && r && main) { SH = { top: top, r: r, main: main, nav: root.querySelector(':scope > .bop-nav') }; return SH; } // cornice già nella pagina
+		root.innerHTML = '';
+		SH = { r: h('div', { class: 'top-r' }) };
+		SH.top = h('header', { class: 'bop-top' }, h('div', { class: 'bop-top-in' }, h('img', { src: C.logo, alt: 'Boffa Eventi' }), SH.r));
+		SH.main = h('main', { class: 'bop-main' });
+		add(root, SH.top); add(root, SH.main);
+		return SH;
+	}
+	function swapKids(el, kids) { el.textContent = ''; add(el, kids); }
 	function render() {
 		if (!S.data) return;
-		root.innerHTML = '';
+		var sh = shell();
+		var mm = root.querySelector('.bop-mod-menu'); if (mm) mm.remove();
 		var who = OWNER ? h('button', { class: 'who mod-btn', 'aria-haspopup': 'menu', 'aria-label': 'Cambia sezione', onclick: function (e) { e.stopPropagation(); menuModuli(e.currentTarget); } }, h('b', { text: 'Area riservata' }), h('span', null, modAttivo().nome, ico('next')))
 			: h('div', { class: 'who' }, h('b', { text: S.data.struttura.nome }), h('span', { text: 'Area riservata' }));
 		var nu = nonLetti().length;
 		var bell = h('button', { class: 'bop-bell' + (nu ? ' has' : '') + (S.ring ? ' ring' : ''), 'aria-label': nu ? plur(nu, 'avviso nuovo', 'avvisi nuovi') : 'Avvisi', onclick: openAvvisi },
 			ico('bell'), nu ? h('i', { text: nu > 9 ? '9+' : nu }) : null);
 		S.ring = false;
-		add(root, h('header', { class: 'bop-top' }, h('div', { class: 'bop-top-in' }, h('img', { src: C.logo, alt: 'Boffa Eventi' }), h('div', { class: 'top-r' }, who, bell))));
+		swapKids(sh.r, [who, bell]);
 		var main = h('main', { class: 'bop-main' });
 		var showTabs = OWNER && !FULL;
 		if (showTabs) {
@@ -317,18 +333,19 @@
 		if (S.anim !== false) { main.classList.add('enter'); contaSu(main); }
 		S.anim = false;
 		if (S.swap) { [].forEach.call(main.querySelectorAll('.bop-hero'), function (x) { x.classList.add('swap'); }); S.swap = false; }
-		add(root, main);
+		root.replaceChild(main, sh.main); sh.main = main;
 		if (!showTabs) {
-			add(root, h('nav', { class: 'bop-nav' }, h('div', { class: 'bop-nav-in' },
+			if (!sh.nav || sh.nav.parentNode !== root) { sh.nav = h('nav', { class: 'bop-nav' }, h('div', { class: 'bop-nav-in' })); main.after(sh.nav); }
+			swapKids(sh.nav.firstChild, [
 				OWNER ? navModuli() : null,
 				NAV.slice(0, 1).map(navBtn),
 				NAV.slice(1, 2).map(navBtn),
 				h('button', { class: 'fab', 'aria-label': 'Nuovo ordine', onclick: function () { openWiz(); } }, h('i', null, ico('plus')), 'Nuovo'),
-				NAV.slice(2).map(navBtn),
-			)));
+				NAV.slice(2).map(navBtn)
+			]);
 		}
-		if (S.sheet) renderSheet();
-		if (S.wiz) renderWiz();
+		renderSheet();
+		renderWiz();
 	}
 	/* numeri che salgono quando si entra in una schermata */
 	function contaSu(el) {
@@ -1020,7 +1037,7 @@
 	function renderSheet() {
 		var old = document.querySelector('.bop-sheet-bg'), keep = old ? old.querySelector('.sh-body').scrollTop : 0;
 		if (old) old.remove();
-		if (!S.sheet) return;
+		if (!S.sheet) { if (old) document.documentElement.style.overflow = ''; return; }
 		var f = { ordine: sOrdine, chiusura: sChiusura, turno: sTurno, giorno: sGiorno, lista: sLista, avvisi: sAvvisi }[S.sheet.type];
 		var el = f(); if (old) el.classList.add('still'); root.appendChild(el);
 		el.querySelector('.sh-body').scrollTop = keep;

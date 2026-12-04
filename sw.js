@@ -1,7 +1,7 @@
 // Boffa Gestionale: notifiche dell'app e copia dei file per aprirsi anche con rete debole.
 // I dati arrivano sempre dal database, mai dalla copia.
-const C = 'boffa-gestionale-v2';
-const FILES = ['/', '/index.html', '/s.html', '/avvio.js', '/struttura.js', '/config.js', '/ordini/app.js', '/ordini/app.css', '/magazzino/', '/magazzino/app.js',
+const C = 'boffa-gestionale-v3';
+const FILES = ['/', '/index.html', '/s.html', '/avvio.js', '/struttura.js', '/config.js', '/accesso.js', '/accesso.css', '/magazzino/mz.css', '/ordini/app.js', '/ordini/app.css', '/magazzino/', '/magazzino/app.js',
   '/manifest.webmanifest', '/assets/logo-riga-bianco.svg', '/assets/icon-192.png', '/assets/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

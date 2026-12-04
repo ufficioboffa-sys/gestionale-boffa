@@ -1,11 +1,9 @@
 // Boffa Gestionale · Modulo Magazzino noleggio
-// Interfaccia: stessa grafica della bozza approvata. Dati: database Supabase (tabelle in /database).
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from '/config.js';
+// Stessa grafica e stessa cornice dello Staffing (ordini/app.css): barra in alto e menu restano fermi,
+// a ogni cambio si sostituisce solo il contenuto. Dati: database Supabase (tabelle in /database).
+import { sb, accesso, esci } from '/accesso.js';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let ME = { nome: '', email: '', ruolo: '' };
-
 const LOGO='/assets/logo-riga-bianco.svg';
 let MAG=[],ALL=[],CAT=[],SIG={},ITEMS=[],MOV=[],CAU=[],CATID={},LUO={},DIS=null;
 const STDEF={nol:{nome:'A noleggio',c:'repeating-linear-gradient(45deg,#fff 0 3px,#3A3A3A 3px 6px)'},man:{nome:'In manutenzione',c:'repeating-linear-gradient(45deg,#A8A8A8 0 3px,#3A3A3A 3px 6px)'},sma:{nome:'Smarrito',c:'#e5484d'}};
@@ -16,101 +14,141 @@ const LV={pezzo:'Codice per pezzo',modello:'Codice per modello',cassa:'A casse o
 const CT=it=>it.ct||'cassa',CTP=it=>CT(it)==='cartone'?'cartoni':'casse';
 const PAL=['#ffffff','#A8A8A8','#3A3A3A','#6E6E6E','#C9C9C9'];
 const S={v:'home',cat:'Tutti',mag:'',q:''};
-const app=document.getElementById('app'),ov=document.getElementById('ov');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const root=document.getElementById('bop-app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const M=id=>ALL.find(m=>m.id===id)||(id==='dis'&&DIS)||{nome:'—',c:'#555'};
 const I=c=>ITEMS.find(i=>i.c===c);
 const fmt=n=>n.toLocaleString('it-IT');
+const plur=(n,a,b)=>n+' '+(n===1?a:b);
 const qIn=(it,m)=>it.t==='pezzo'?it.p.filter(p=>p.mag===m).length:(it.q[m]||0);
 const pzIn=(it,m)=>it.t==='cassa'?qIn(it,m)*it.pc:qIn(it,m);
 const tot=it=>ALL.reduce((s,m)=>s+pzIn(it,m.id),0);
 const magsOf=it=>ALL.filter(m=>qIn(it,m.id)>0);
+const sumIn=id=>ITEMS.reduce((s,i)=>s+pzIn(i,id),0);
+
+/* icone: le stesse dello Staffing */
+const P={minus:'<path d="M5 12h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',next:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15 5l-7 7 7 7"/>',
+ home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+ grid:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
+ box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+ swap:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>'};
+const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+const GG=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'],MM=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const oggiISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayLong=()=>{const d=new Date();return cap(GG[d.getDay()])+' '+d.getDate()+' '+MM[d.getMonth()]};
+
 const qr=code=>{let h=0;for(const ch of code)h=(h*31+ch.charCodeAt(0))>>>0;let r='';const N=21;
  const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#111"/>`;
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;h^=h<<13;h^=h>>>17;h^=h<<5;h>>>=0;if(h%2)r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`}
  return `<svg viewBox="-1 -1 23 23" shape-rendering="crispEdges"><rect x="-1" y="-1" width="23" height="23" fill="#fff"/>${fin(0,0)}${fin(14,0)}${fin(0,14)}${r}</svg>`};
-const bar=it=>{const t=tot(it)||1;return `<div class="bar">${ALL.map(m=>`<i style="width:${pzIn(it,m.id)/t*100}%;background:${m.c}"></i>`).join('')}</div>`};
+const bar=it=>{const t=tot(it)||1;return `<div class="mz-bar">${ALL.map(m=>`<i style="width:${pzIn(it,m.id)/t*100}%;background:${m.c}"></i>`).join('')}</div>`};
 const qtyTxt=(it,m)=>it.t==='cassa'?`${qIn(it,m)} ${CTP(it)} · ${fmt(pzIn(it,m))} pz`:`${qIn(it,m)} ${it.t==='pezzo'?(qIn(it,m)===1?'pezzo':'pezzi'):'pz'}`;
+const dot=c=>`<i class="mz-dot" style="background:${c}"></i>`;
+
+/* blocchi comuni, uguali allo Staffing */
+const head=(lab,ttl,right='')=>`<div class="bop-head"${right?' style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px"':''}><div><span class="t-label">${lab}</span><h1 class="t-title">${ttl}</h1></div>${right}</div>`;
+const sec=(lab,btn='')=>`<div class="bop-sec"><span class="t-label">${lab}</span>${btn}</div>`;
+const kpi=(lab,num,small,attr,alert)=>`<button class="bop-kpi${alert?' alert':''}" style="text-align:left" ${attr}><span class="t-label">${lab}</span><span class="t-num">${num}</span><small>${small}</small></button>`;
+const empty=(b,t)=>`<div class="bop-empty"><b>${b}</b>${t}</div>`;
+
+/* rientri da noleggio con la data passata e pezzi ancora fuori */
+function ritardi(){const t=oggiISO();return MOV.filter(m=>m.k==='nol'&&m.ri&&m.ri<t&&I(m.it)&&qIn(I(m.it),'nol')>0)}
 
 function home(){
- const all=ITEMS.reduce((s,i)=>s+tot(i),0),sumIn=id=>ITEMS.reduce((s,i)=>s+pzIn(i,id),0),inM=MAG.reduce((s,m)=>s+sumIn(m.id),0);
- return `<p class="lab">Noleggio attrezzature</p><h1 class="ttl">I tuoi magazzini</h1>${ITEMS.length?'':'<p class="demo">Il magazzino è vuoto. Comincia da Gestione › Nuovo articolo: le quantità iniziali entrano come carico.</p>'}
- <div class="hero"><div><p class="lab">Pezzi in totale</p><div class="big">${fmt(all)}</div><small>${fmt(inM)} in magazzino · ${fmt(all-inM)} fuori</small></div>
- <div class="bar" style="width:110px;height:10px;background:#ddd">${ALL.map(m=>`<i style="width:${ITEMS.reduce((s,i)=>s+pzIn(i,m.id),0)/(all||1)*100}%;background:${m.c==='#ffffff'?'#111':m.c}"></i>`).join('')}</div></div>
- <div class="sec"><span class="lab">Magazzini</span></div>
- <div class="mags">${MAG.map(m=>{const n=ITEMS.reduce((s,i)=>s+pzIn(i,m.id),0),a=ITEMS.filter(i=>qIn(i,m.id)>0).length;
-  return `<button class="mag" data-mag="${m.id}"><h3><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${m.c};margin-right:8px;border:1px solid #555"></span>${esc(m.nome)}</h3><div class="n">${fmt(n)}</div><p>${a} articoli</p></button>`}).join('')}</div>
- <div class="sec"><span class="lab">Fuori magazzino</span></div>
- <div class="mags" style="grid-template-columns:repeat(3,minmax(0,1fr))">${ST.map(m=>{const n=sumIn(m.id);return `<button class="mag" data-mag="${m.id}" style="padding:14px"><p style="display:flex;align-items:center;gap:7px"><span style="width:9px;height:9px;border-radius:50%;background:${m.c};flex:none"></span>${esc(m.nome)}</p><div class="n" style="font-size:26px;margin:10px 0 0;${m.id==='sma'&&n?'color:#ff6b6f':''}">${fmt(n)}</div><p style="font-size:12px">pezzi</p></button>`}).join('')}</div>
- <div class="sec"><span class="lab">Ultimi movimenti</span><button data-go="mov">Tutti</button></div>
- <div class="card">${movRows(MOV.slice(0,3))}</div>
- <div class="sec"><span class="lab">Prossimi passi</span></div>
- <div class="card next">Eventi, disponibilità per data, liste di carico e rientro arriveranno nei prossimi passi, uno alla volta.</div>`}
+ const all=ITEMS.reduce((s,i)=>s+tot(i),0),inM=MAG.reduce((s,m)=>s+sumIn(m.id),0),rit=ritardi();
+ const st=id=>ST.find(x=>x.id===id);
+ return head('Oggi · '+dayLong(),'Magazzino')+
+ (ITEMS.length?'':`<button class="bop-banner" data-go="ges">${ico('box')}<div><b>Aggiungi il primo articolo</b><span>Da Gestione › Nuovo articolo: le quantità iniziali entrano come carico.</span></div>${ico('next')}</button>`)+
+ `<div class="bop-hero"><span class="t-label">Noleggio attrezzature</span><div class="mz-hero-top"><div><p class="t-big">${fmt(all)} pezzi</p><p class="meta">${fmt(inM)} in magazzino · ${fmt(all-inM)} fuori</p></div>
+ <div class="mz-bar big">${ALL.map(m=>`<i style="width:${sumIn(m.id)/(all||1)*100}%;background:${m.c==='#ffffff'?'#111':m.c}"></i>`).join('')}</div></div>
+ <div class="row">${MAG.map(m=>`<button data-mag="${m.id}"><b>${fmt(sumIn(m.id))}</b><span>${esc(m.nome)}</span></button>`).join('')}</div></div>
+ <div class="bop-kpis k4" style="margin:22px 0 22px">
+ ${kpi('A noleggio',fmt(sumIn('nol')),'pezzi fuori',st('nol')?'data-mag="nol"':'')}
+ ${kpi('Rientri',rit.length,rit.length?'in ritardo':'nessun ritardo','data-ritardi',rit.length>0)}
+ ${kpi('Manutenzione',fmt(sumIn('man')),'pezzi da sistemare',st('man')?'data-mag="man"':'')}
+ ${kpi('Smarriti',fmt(sumIn('sma')),'pezzi',st('sma')?'data-mag="sma"':'',sumIn('sma')>0)}
+ </div>`+
+ sec('Magazzini','<button data-add="mag">+ Aggiungi</button>')+
+ `<div class="bop-list">${MAG.map(m=>{const n=sumIn(m.id),a=ITEMS.filter(i=>qIn(i,m.id)>0).length;
+  return `<button class="bop-row" data-mag="${m.id}"><div class="body"><div class="top"><span class="name">${dot(m.c)}${esc(m.nome)}</span></div><span class="sub2">${plur(a,'articolo','articoli')}</span></div><div class="mz-q">${fmt(n)}<small>pezzi</small></div></button>`}).join('')||empty('Nessun magazzino','Aggiungilo da Gestione.')}</div>`+
+ sec('Ultimi movimenti','<button data-go="mov">Tutti</button>')+movRows(MOV.slice(0,4))}
 
 function art(){
  const q=S.q.toLowerCase();
  const list=ITEMS.filter(i=>(S.cat==='Tutti'||i.cat===S.cat)&&(!S.mag||qIn(i,S.mag)>0)&&(!q||(i.n+' '+i.c).toLowerCase().includes(q)));
- return `<p class="lab">Catalogo</p><h1 class="ttl">Articoli</h1>
- <input class="search" id="q" type="search" placeholder="Cerca per nome o codice" value="${esc(S.q)}" autocomplete="off">
- <div class="chips">${['', ...ALL.map(m=>m.id)].map(id=>`<button class="chip ${S.mag===id?'on':''}" data-fm="${id}">${id?esc(M(id).nome):'Ovunque'}</button>`).join('')}</div>
- <div class="chips" style="margin-top:8px">${['Tutti',...CAT].map(c=>`<button class="chip ${S.cat===c?'on':''}" data-fc="${c}">${c}</button>`).join('')}</div>
- <div class="card" style="margin-top:16px;padding-block:4px">${list.length?list.map(i=>{const t=S.mag?pzIn(i,S.mag):tot(i);
-  return `<button class="row" data-it="${i.c}"><span class="code">${i.c}</span><div class="main"><b>${esc(i.n)}</b><span>${magsOf(i).map(m=>esc(m.nome)).join(' · ')}</span><br><span class="lv">${i.t==='cassa'?CTP(i)+' da '+i.pc:LV[i.t]}</span>${bar(i)}</div><div class="q">${fmt(t)}<small>pezzi</small></div></button>`}).join(''):'<p class="empty">Nessun articolo trovato.</p>'}</div>`}
+ return head('Catalogo','Articoli',`<span class="t-label" style="margin-bottom:3px">${plur(list.length,'articolo','articoli')}</span>`)+
+ `<input class="inp" id="q" type="search" placeholder="Cerca per nome o codice" value="${esc(S.q)}" autocomplete="off" style="margin-bottom:14px">
+ <div class="bop-chips" style="margin-bottom:8px">${['', ...ALL.map(m=>m.id)].map(id=>`<button class="bop-chip ${S.mag===id?'on':''}" data-fm="${id}">${id?esc(M(id).nome):'Ovunque'}</button>`).join('')}</div>
+ <div class="bop-chips">${['Tutti',...CAT].map(c=>`<button class="bop-chip ${S.cat===c?'on':''}" data-fc="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+ <div class="bop-list">${list.length?list.map(i=>{const t=S.mag?pzIn(i,S.mag):tot(i);
+  return `<button class="bop-row" data-it="${esc(i.c)}"><div class="body"><div class="top"><span class="name">${esc(i.n)}</span></div><span class="sub"><span class="mz-code">${esc(i.c)}</span> ${magsOf(i).map(m=>esc(m.nome)).join(' · ')||'Nessun pezzo'}</span><span class="sub2">${i.t==='cassa'?cap(CTP(i))+' da '+i.pc:LV[i.t]}</span>${bar(i)}</div><div class="mz-q">${fmt(t)}<small>pezzi</small></div></button>`}).join(''):empty('Nessun articolo','Prova a cambiare la ricerca o i filtri.')}</div>`}
 
-function movRows(l){return l.length?l.map(m=>{const it=I(m.it);return `<div class="row"><div class="main"><b>${esc(it.n)}</b><span>${m.k?`<span class="lv" style="color:var(--muted);margin:0 0 3px;display:block">${KN(m.k)}</span>`:''}${m.da?esc(M(m.da).nome)+' → ':'In '}${esc(M(m.a).nome)} · ${esc(m.txt)}</span></div><div class="q" style="font-size:13px;font-family:var(--t);color:var(--soft)">${esc(m.d)}</div></div>`}).join(''):'<p class="empty">Nessun movimento.</p>'}
-function mov(){return `<p class="lab">Storico</p><h1 class="ttl">Movimenti</h1><p class="demo">Ogni movimento resta registrato con la sua causale: cosa, quanto, da dove a dove e quando.</p><div class="card">${movRows(MOV)}</div>`}
+function movRows(l){return l.length?`<div class="bop-list">${l.map(m=>{const it=I(m.it);return `<div class="bop-row"><div class="bop-date"><span>${esc(m.d1)}</span><b>${esc(m.d2)}</b></div><div class="body"><div class="top"><span class="name">${esc(it.n)}</span></div>${m.k?`<span class="sub2">${esc(KN(m.k))}</span>`:''}<span class="sub">${m.da?esc(M(m.da).nome)+' → ':'In '}${esc(M(m.a).nome)}</span><span class="sub2">${esc(m.txt)}</span></div></div>`}).join('')}</div>`:empty('Nessun movimento','I movimenti compaiono qui appena li registri.')}
+function mov(){return head('Storico','Movimenti')+`<p class="mz-intro">Ogni movimento resta registrato con la sua causale: cosa, quanto, da dove a dove e quando.</p>`+movRows(MOV)}
 
-function cod(){return `<button class="lnk" data-go="ges" style="margin:-10px 0 6px">‹ Gestione</button><p class="lab">Come si codifica</p><h1 class="ttl">Tre livelli</h1><p class="demo">Non tutto va codificato allo stesso modo: più un pezzo vale, più lo seguiamo da vicino.</p>
- <div class="lvl">
- <div class="card"><span class="lab">Livello 1</span><h3>Codice per pezzo</h3><p>Pezzi grandi e di valore. Ognuno ha il suo numero e un'etichetta QR: sai dove sta, se è in manutenzione, a quale evento è andato.</p><div class="ex">${['CUC-OFY-01','CUC-BIN-02','BAN-LGN-03','COP-G44-01'].map(c=>`<span class="code">${c}</span>`).join('')}</div></div>
- <div class="card"><span class="lab">Livello 2</span><h3>Codice per modello</h3><p>Sedie e tavoli. Un codice per tipo, non per pezzo: conta sapere quante ce ne sono e in quale magazzino.</p><div class="ex">${['SED-CHB','SED-CRS','TAV-ROT'].map(c=>`<span class="code">${c}</span>`).join('')}</div></div>
- <div class="card"><span class="lab">Livello 3</span><h3>A casse o cartoni</h3><p>Piatti, bicchieri, posate. Codice per modello e casse o cartoni con un numero fisso di pezzi: si contano le confezioni, non i bicchieri.</p><div class="ex">${['PIA-PIA · 25','BIC-CAL · 25','POS-FOR · 100'].map(c=>`<span class="code">${c}</span>`).join('')}</div></div>
- </div>
- <div class="sec"><span class="lab">Com'è fatto un codice</span></div>
- <div class="card"><p style="color:var(--muted)">Tre lettere per la famiglia, tre per il modello, e un numero solo per i pezzi singoli. Esempio: <b>CUC</b> cucina, <b>OFY</b> Ofyr, <b>01</b> primo pezzo.</p></div>`}
+function cod(){return `<button class="mz-lnk" data-go="ges" style="margin:-6px 0 8px">‹ Gestione</button>`+head('Come si codifica','Tre livelli')+`<p class="mz-intro">Non tutto va codificato allo stesso modo: più un pezzo vale, più lo seguiamo da vicino.</p>
+ <div class="mz-lvl">
+ <div class="bop-card"><span class="t-label">Livello 1</span><h3>Codice per pezzo</h3><p>Pezzi grandi e di valore. Ognuno ha il suo numero e un'etichetta QR: sai dove sta, se è in manutenzione, a quale evento è andato.</p><div class="ex">${['CUC-OFY-01','CUC-BIN-02','BAN-LGN-03','COP-G44-01'].map(c=>`<span class="mz-code">${c}</span>`).join('')}</div></div>
+ <div class="bop-card"><span class="t-label">Livello 2</span><h3>Codice per modello</h3><p>Sedie e tavoli. Un codice per tipo, non per pezzo: conta sapere quante ce ne sono e in quale magazzino.</p><div class="ex">${['SED-CHB','SED-CRS','TAV-ROT'].map(c=>`<span class="mz-code">${c}</span>`).join('')}</div></div>
+ <div class="bop-card"><span class="t-label">Livello 3</span><h3>A casse o cartoni</h3><p>Piatti, bicchieri, posate. Codice per modello e casse o cartoni con un numero fisso di pezzi: si contano le confezioni, non i bicchieri.</p><div class="ex">${['PIA-PIA · 25','BIC-CAL · 25','POS-FOR · 100'].map(c=>`<span class="mz-code">${c}</span>`).join('')}</div></div>
+ </div>`+sec("Com'è fatto un codice")+
+ `<div class="bop-card"><p class="muted">Tre lettere per la famiglia, tre per il modello, e un numero solo per i pezzi singoli. Esempio: <b>CUC</b> cucina, <b>OFY</b> Ofyr, <b>01</b> primo pezzo.</p></div>`}
 
 const sig3=t=>(t.toUpperCase().normalize('NFD').replace(/[^A-Z]/g,'')+'XXX').slice(0,3);
-const inp=(id,v,ph,extra='')=>`<input type="text" id="${id}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" ${extra}>`;
+const inp=(id,v,ph,extra='')=>`<input class="inp" type="text" id="${id}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" ${extra}>`;
+const fld=(lab,html,extra='')=>`<label class="bop-field"${extra}><span class="t-label">${lab}</span>${html}</label>`;
 const G={};
 function ges(){
- const sw=(on,attr)=>`<label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px"><input type="checkbox" ${attr} ${on?'checked':''} style="width:22px;height:22px;accent-color:#fff"><span class="lab" style="letter-spacing:.14em">${on?'Attiva':'Spenta'}</span></label>`;
- return `<p class="lab">Impostazioni</p><h1 class="ttl">Gestione</h1><p class="demo">Qui cambi tu anagrafiche e regole, senza passare da nessuno. Tutto viene salvato nel database.</p>
- <div class="sec"><span class="lab">Magazzini</span><button data-add="mag">+ Aggiungi</button></div>
- <div class="card" style="padding-block:2px">${MAG.map(m=>`<div class="mrow"><div><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${m.c};border:1px solid #555"></i>${esc(m.nome)}</b><em>${ITEMS.filter(i=>qIn(i,m.id)>0).length} articoli</em></div><button class="lnk" data-ren="mag:${m.id}">Rinomina</button></div>`).join('')}</div>
- <div class="sec"><span class="lab">Articoli</span><button data-add="art">+ Nuovo articolo</button></div>
- <div class="card"><p style="color:var(--muted)">${ITEMS.length} articoli in catalogo. Il codice si crea da solo dalla categoria e dal nome, e le quantità iniziali entrano come movimento di carico.</p></div>
- <div class="sec"><span class="lab">Categorie</span><button data-add="cat">+ Aggiungi</button></div>
- <div class="card"><div style="display:flex;flex-wrap:wrap;gap:6px">${CAT.map(c=>`<span class="code">${SIG[c]} · ${esc(c)}</span>`).join('')}</div></div>
- <div class="sec"><span class="lab">Causali di movimento</span></div>
- <div class="card" style="padding-block:2px">${CAU.filter(k=>!k.hidden).map(k=>`<div class="mrow"><div><b>${esc(k.n)}</b><em>${esc(k.h)}</em><button class="lnk" data-ren="cau:${k.id}" style="padding:8px 0 0;min-height:32px">Rinomina</button></div>${sw(k.on!==false,`data-cau="${k.id}"`)}</div>`).join('')}</div>
- <div class="sec"><span class="lab">Dati</span></div>
- <button class="card" data-exp style="display:block;width:100%;text-align:left"><b style="display:block;font-weight:500">Scarica una copia dei dati</b><span style="color:var(--soft);font-size:14px">Una copia completa di tutte le tabelle, da tenere come archivio.</span></button>
- <button class="card" data-go="cod" style="display:block;width:100%;text-align:left"><b style="display:block;font-weight:500">Come si codifica</b><span style="color:var(--soft);font-size:14px">I tre livelli: per pezzo, per modello, a casse o cartoni.</span></button>
- <div class="sec"><span class="lab">Accesso</span></div>
- <div class="card"><div class="mrow"><div><b>${esc(ME.nome)}</b><em>${esc(ME.email)}</em></div><button class="lnk" data-logout>Esci</button></div></div>`}
+ const sw=(on,attr)=>`<label class="mz-sw"><input type="checkbox" ${attr} ${on?'checked':''}><span class="t-label">${on?'Attiva':'Spenta'}</span></label>`;
+ return head('Impostazioni','Gestione')+`<p class="mz-intro">Qui cambi tu anagrafiche e regole, senza passare da nessuno. Tutto viene salvato nel database.</p>`+
+ sec('Magazzini','<button data-add="mag">+ Aggiungi</button>')+
+ `<div class="bop-card mz-rows">${MAG.map(m=>`<div class="mz-mrow"><div><b>${dot(m.c)}${esc(m.nome)}</b><em>${plur(ITEMS.filter(i=>qIn(i,m.id)>0).length,'articolo','articoli')}</em></div><button class="btn sm ghost" data-ren="mag:${m.id}">Rinomina</button></div>`).join('')}</div>`+
+ sec('Articoli','<button data-add="art">+ Nuovo articolo</button>')+
+ `<div class="bop-card"><p class="muted">${plur(ITEMS.length,'articolo','articoli')} in catalogo. Il codice si crea da solo dalla categoria e dal nome, e le quantità iniziali entrano come movimento di carico.</p></div>`+
+ sec('Categorie','<button data-add="cat">+ Aggiungi</button>')+
+ `<div class="bop-card"><div class="mz-ex">${CAT.map(c=>`<span class="mz-code">${esc(SIG[c])} · ${esc(c)}</span>`).join('')}</div></div>`+
+ sec('Causali di movimento')+
+ `<div class="bop-card mz-rows">${CAU.filter(k=>!k.hidden).map(k=>`<div class="mz-mrow"><div><b>${esc(k.n)}</b><em>${esc(k.h)}</em><button class="mz-lnk" data-ren="cau:${k.id}">Rinomina</button></div>${sw(k.on!==false,`data-cau="${k.id}"`)}</div>`).join('')}</div>`+
+ sec('Dati')+
+ `<div class="bop-list"><button class="bop-row" data-exp><div class="body"><span class="name">Scarica una copia dei dati</span><span class="sub2">Una copia completa di tutte le tabelle, da tenere come archivio.</span></div><span class="mz-go">${ico('next')}</span></button>
+ <button class="bop-row" data-go="cod"><div class="body"><span class="name">Come si codifica</span><span class="sub2">I tre livelli: per pezzo, per modello, a casse o cartoni.</span></div><span class="mz-go">${ico('next')}</span></button></div>`+
+ sec('Accesso')+
+ `<div class="bop-card mz-rows"><div class="mz-mrow"><div><b>${esc(ME.nome||'Il tuo accesso')}</b><em>${esc(ME.email)}</em></div><button class="btn sm ghost" data-logout>Esci dal gestionale</button></div></div>`}
+
+/* ---------- finestre (stesse dello Staffing) ---------- */
+function sheet(lab,ttl,body){
+ const top=`<div style="min-width:0"><span class="t-label">${lab}</span><h2 class="t-title" style="margin-top:8px">${ttl}</h2></div><button class="x" data-close aria-label="Chiudi">${ico('x')}</button>`;
+ let bg=root.querySelector('.bop-sheet-bg');
+ if(bg){const b=bg.querySelector('.sh-body'),k=b.scrollTop;bg.querySelector('.sh-top').innerHTML=top;b.innerHTML=body;b.scrollTop=k;return}
+ root.insertAdjacentHTML('beforeend',`<div class="bop-sheet-bg" id="bg"><div class="bop-sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="sh-top">${top}</div><div class="sh-body">${body}</div></div></div>`);
+ document.documentElement.style.overflow='hidden'}
+function close(){const b=root.querySelector('.bop-sheet-bg');if(b)b.remove();document.documentElement.style.overflow=''}
+const ovq=s=>root.querySelector('.bop-sheet-bg '+s);
 
 function renSheet(kind,id){const o=kind==='mag'?M(id):CAU.find(k=>k.id===id);
- sheet(`<div class="shead"><div><p class="lab">${kind==='mag'?'Magazzino':'Causale'}</p><h2 class="ttl" style="font-size:22px">Rinomina</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div>
- <div class="f"><span class="lab">Nome</span>${inp('rn',kind==='mag'?o.nome:o.n,'')}</div><button class="btn" data-saveren="${kind}:${id}">Salva</button>`)}
+ sheet(kind==='mag'?'Magazzino':'Causale','Rinomina',fld('Nome',inp('rn',kind==='mag'?o.nome:o.n,''))+`<button class="btn wide" data-saveren="${kind}:${id}">Salva</button>`)}
 
 function addSheet(kind){
- if(kind==='mag')return sheet(`<div class="shead"><div><p class="lab">Nuovo</p><h2 class="ttl" style="font-size:22px">Magazzino</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div><div class="f"><span class="lab">Nome</span>${inp('rn','','Es. Agropoli')}</div><button class="btn" data-saveadd="mag">Aggiungi magazzino</button>`);
- if(kind==='cat')return sheet(`<div class="shead"><div><p class="lab">Nuova</p><h2 class="ttl" style="font-size:22px">Categoria</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div><div class="f"><span class="lab">Nome</span>${inp('rn','','Es. Tovagliato')}</div><div class="f"><span class="lab">Sigla (3 lettere, inizio del codice)</span>${inp('rs','','Es. TOV','maxlength="3" style="text-transform:uppercase"')}</div><button class="btn" data-saveadd="cat">Aggiungi categoria</button>`);
- if(!CAT.length)return toast('Prima aggiungi una categoria');Object.assign(G,{nome:'',cat:CAT[0],sg:'',t:'modello',ct:'cassa',pc:25,q:{}});artSheet()}
+ if(kind==='mag')return sheet('Nuovo','Magazzino',fld('Nome',inp('rn','','Es. Agropoli'))+`<button class="btn wide" data-saveadd="mag">Aggiungi magazzino</button>`);
+ if(kind==='cat')return sheet('Nuova','Categoria',fld('Nome',inp('rn','','Es. Tovagliato'))+fld('Sigla (3 lettere, inizio del codice)',inp('rs','','Es. TOV','maxlength="3" style="text-transform:uppercase"'))+`<button class="btn wide" data-saveadd="cat">Aggiungi categoria</button>`);
+ if(!CAT.length)return toast('Prima aggiungi una categoria',true);Object.assign(G,{nome:'',cat:CAT[0],sg:'',t:'modello',ct:'cassa',pc:25,q:{}});artSheet()}
 
 const sigN=t=>{const w=t.trim().split(/\s+/);return sig3(w.length>1?w[w.length-1]:w[0]||'')};
 function code(){return SIG[G.cat]+'-'+(G.sg||sigN(G.nome))}
 function artSheet(){const dup=ITEMS.some(i=>i.c===code());
- sheet(`<div class="shead"><div><p class="lab">Nuovo</p><h2 class="ttl" style="font-size:22px">Articolo</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div>
- <div class="f"><span class="lab">Nome (come sul sito)</span>${inp('gn',G.nome,'Es. Sedia Tiffany')}</div>
- <div class="f two" style="grid-template-columns:1fr 1fr"><div><span class="lab" style="display:block;margin-bottom:8px">Categoria</span><select id="gc">${CAT.map(c=>`<option ${c===G.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div><span class="lab" style="display:block;margin-bottom:8px">Sigla modello</span>${inp('gs',G.sg,sigN(G.nome),'maxlength="3" style="text-transform:uppercase"')}</div></div>
- <p class="hint">Codice: <b id="gcode" style="color:#fff">${code()}</b> <span id="gdup" style="color:#ff6b6f">${dup?'già usato, cambia la sigla':''}</span></p>
- <div class="f"><span class="lab">Come lo gestiamo</span><div class="chips">${[['pezzo','Per pezzo'],['modello','Per modello'],['cassa','A casse o cartoni']].map(([v,l])=>`<button class="chip ${G.t===v?'on':''}" data-gt="${v}">${l}</button>`).join('')}</div></div>
- ${G.t==='cassa'?`<div class="f two" style="grid-template-columns:1fr 1fr"><div><span class="lab" style="display:block;margin-bottom:8px">Confezione</span><select id="gct"><option value="cassa" ${G.ct==='cassa'?'selected':''}>Cassa</option><option value="cartone" ${G.ct==='cartone'?'selected':''}>Cartone</option></select></div><div><span class="lab" style="display:block;margin-bottom:8px">Pezzi per ${G.ct}</span><input type="number" id="gpc" min="1" value="${G.pc}" inputmode="numeric"></div></div>`:''}
- <div class="f"><span class="lab">Quantità iniziale ${G.t==='cassa'?'('+(G.ct==='cartone'?'cartoni':'casse')+')':'(pezzi)'}</span><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">${MAG.map(m=>`<div><span class="hint" style="display:block;margin:0 0 6px">${esc(m.nome)}</span><input type="number" min="0" data-gq="${m.id}" value="${G.q[m.id]||0}" inputmode="numeric"></div>`).join('')}</div>${G.t==='pezzo'?'<p class="hint">Ogni pezzo riceve il suo codice: …-01, …-02 e così via.</p>':''}</div>
- <button class="btn" data-saveart>Crea articolo</button>`)}
+ sheet('Nuovo','Articolo',
+ fld('Nome (come sul sito)',inp('gn',G.nome,'Es. Sedia Tiffany'))+
+ `<div class="bop-two" style="margin-bottom:10px">${fld('Categoria',`<select class="inp" id="gc">${CAT.map(c=>`<option ${c===G.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>`)}${fld('Sigla modello',inp('gs',G.sg,sigN(G.nome),'maxlength="3" style="text-transform:uppercase"'))}</div>
+ <p class="mz-hint" style="margin:0 0 18px">Codice: <b id="gcode" style="color:#fff">${code()}</b> <span id="gdup" style="color:#ff6b6f">${dup?'già usato, cambia la sigla':''}</span></p>
+ <div class="bop-field"><span class="t-label">Come lo gestiamo</span><div class="bop-chips" style="margin-bottom:0">${[['pezzo','Per pezzo'],['modello','Per modello'],['cassa','A casse o cartoni']].map(([v,l])=>`<button class="bop-chip ${G.t===v?'on':''}" data-gt="${v}">${l}</button>`).join('')}</div></div>
+ ${G.t==='cassa'?`<div class="bop-two" style="margin-bottom:18px">${fld('Confezione',`<select class="inp" id="gct"><option value="cassa" ${G.ct==='cassa'?'selected':''}>Cassa</option><option value="cartone" ${G.ct==='cartone'?'selected':''}>Cartone</option></select>`)}${fld('Pezzi per '+G.ct,`<input class="inp" type="number" id="gpc" min="1" value="${G.pc}" inputmode="numeric">`)}</div>`:''}
+ <div class="bop-field"><span class="t-label">Quantità iniziale ${G.t==='cassa'?'('+(G.ct==='cartone'?'cartoni':'casse')+')':'(pezzi)'}</span><div class="mz-qgrid">${MAG.map(m=>`<label><span class="mz-hint">${esc(m.nome)}</span><input class="inp" type="number" min="0" data-gq="${m.id}" value="${G.q[m.id]||0}" inputmode="numeric"></label>`).join('')}</div>${G.t==='pezzo'?'<p class="mz-hint">Ogni pezzo riceve il suo codice: …-01, …-02 e così via.</p>':''}</div>
+ <button class="btn wide" data-saveart>Crea articolo</button>`)}
 
-async function saveArt(){const c=code();if(!G.nome.trim())return toast('Scrivi il nome');if(ITEMS.some(i=>i.c===c))return toast('Codice già usato');
+async function saveArt(){const c=code();if(!G.nome.trim())return toast('Scrivi il nome',true);if(ITEMS.some(i=>i.c===c))return toast('Codice già usato',true);
  await salva(async()=>{
   const conf=G.t==='cassa';
   const a=must(await sb.from('articoli').insert({codice:c,nome:G.nome.trim(),categoria_id:CATID[G.cat],gestione:conf?'confezione':G.t,confezione:conf?G.ct:null,pezzi_per_confezione:conf?Math.max(1,+G.pc||1):null}).select().single());
@@ -124,25 +162,22 @@ async function saveArt(){const c=code();if(!G.nome.trim())return toast('Scrivi i
 
 async function exportSheet(){
  const nomi=['luoghi','categorie','articoli','unita','ubicazioni','causali','movimenti','movimenti_unita'],tabelle={};
- try{for(const t of nomi)tabelle[t]=must(await sb.from(t).select('*'))}catch(e){return toast('Errore: '+e.message)}
+ try{for(const t of nomi)tabelle[t]=must(await sb.from(t).select('*'))}catch(e){return toast('Errore: '+e.message,true)}
  const d={app:'Boffa Gestionale',modulo:'magazzino',esportato_il:new Date().toISOString(),tabelle};
  const blob=new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),a=document.createElement('a');
  a.href=URL.createObjectURL(blob);a.download='boffa-magazzino-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Copia scaricata')}
-function render(){app.innerHTML={home,art,mov,cod,ges}[S.v]();document.querySelectorAll('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.v))}
-function go(v){S.v=v;render();scrollTo(0,0)}
 
-function sheet(h){ov.innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${h}</div></div>`}
-function close(){ov.innerHTML=''}
+function ritardiSheet(){const l=ritardi();
+ sheet('Avvisi','Rientri in ritardo',l.length?`<div class="bop-list">${l.map(m=>`<button class="bop-row flag" data-it="${esc(m.it)}"><div class="bop-date"><span>${esc(m.d1)}</span><b>${esc(m.d2)}</b></div><div class="body"><div class="top"><span class="name">${esc(I(m.it).n)}</span></div><span class="sub">${esc(m.cl||'Cliente non indicato')}</span><span class="sub2">Rientro previsto ${esc(D(m.ri))} · ${esc(m.txt)}</span></div></button>`).join('')}</div>`:empty('Tutto in regola','Nessun noleggio ha superato la data di rientro.'))}
 
 function detail(c,editing){const it=I(c);
- let body=`<div class="shead"><div><p class="lab">${it.cat} · ${LV[it.t]}</p><h2 class="ttl" style="font-size:22px">${esc(it.n)}</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div>
- <div class="tag">${qr(it.c)}<div><b>${it.c}</b><span>${esc(it.n)}${it.t==='cassa'?' · '+CT(it)+' da '+it.pc:''}</span><img src="${LOGO}" alt=""></div></div>
- <p class="hint">${it.t==='pezzo'?'Questa etichetta va su ogni pezzo, col suo numero.':it.t==='cassa'?'Questa etichetta va su ogni '+CT(it)+'.':'Un\'etichetta sulla zona dove stanno, non su ogni pezzo.'}</p>
- <div class="sec"><span class="lab">Dove si trova</span><span class="lab" style="color:#fff">${fmt(tot(it))} pz</span></div>`;
- if(it.t==='pezzo'){body+=`<div class="pz">${it.p.map(p=>`<div><b>${p.n}</b><span style="display:flex;align-items:center;gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:${M(p.mag).c};flex:none"></i>${esc(M(p.mag).nome)}</span><span style="color:var(--soft)">${esc(p.pos)}</span></div>`).join('')}</div>`}
- else body+=`<div class="card" style="padding-block:2px">${magsOf(it).map(m=>`<div class="mrow"><div><b style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:${m.c};flex:none"></i>${esc(m.nome)}</b>${editing===m.id?`<input type="text" id="pos" value="${esc(it.pos[m.id]||'')}" style="margin-top:6px;width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:16px">`:`<em>${esc(it.pos[m.id]||(isM(m.id)?'Posizione da segnare':'Nessuna nota'))}</em>`}</div><div style="text-align:right"><div style="white-space:nowrap">${qtyTxt(it,m.id)}</div>${editing===m.id?`<button class="lnk" data-savepos="${m.id}">Salva</button>`:`<button class="lnk" data-editpos="${m.id}">${isM(m.id)?'Cambia posizione':'Modifica nota'}</button>`}</div></div>`).join('')}</div>`;
- body+=`<button class="btn" data-move="${it.c}">Nuovo movimento</button>`;
- sheet(body);if(editing)document.getElementById('pos')?.focus()}
+ let body=`<div class="mz-tag">${qr(it.c)}<div><b>${esc(it.c)}</b><span>${esc(it.n)}${it.t==='cassa'?' · '+CT(it)+' da '+it.pc:''}</span><img src="${LOGO}" alt=""></div></div>
+ <p class="mz-hint">${it.t==='pezzo'?'Questa etichetta va su ogni pezzo, col suo numero.':it.t==='cassa'?'Questa etichetta va su ogni '+CT(it)+'.':'Un\'etichetta sulla zona dove stanno, non su ogni pezzo.'}</p>`+
+ sec('Dove si trova',`<span class="t-label" style="color:#fff">${fmt(tot(it))} pz</span>`);
+ if(it.t==='pezzo'){body+=`<div class="mz-pz">${it.p.map(p=>`<div><b>${esc(p.n)}</b><span>${dot(M(p.mag).c)}${esc(M(p.mag).nome)}</span><span class="soft">${esc(p.pos)}</span></div>`).join('')}</div>`}
+ else body+=`<div class="bop-card mz-rows">${magsOf(it).map(m=>`<div class="mz-mrow"><div style="flex:1"><b>${dot(m.c)}${esc(m.nome)}</b>${editing===m.id?`<input class="inp" type="text" id="pos" value="${esc(it.pos[m.id]||'')}" style="margin-top:8px">`:`<em>${esc(it.pos[m.id]||(isM(m.id)?'Posizione da segnare':'Nessuna nota'))}</em>`}</div><div style="text-align:right"><div style="white-space:nowrap">${qtyTxt(it,m.id)}</div>${editing===m.id?`<button class="mz-lnk" data-savepos="${m.id}">Salva</button>`:`<button class="mz-lnk" data-editpos="${m.id}">${isM(m.id)?'Cambia posizione':'Modifica nota'}</button>`}</div></div>`).join('')||'<p class="mz-hint">Nessun pezzo al momento.</p>'}</div>`;
+ body+=`<button class="btn wide" style="margin-top:22px" data-move="${esc(it.c)}">${ico('swap')}Nuovo movimento</button>`;
+ sheet(esc(it.cat)+' · '+LV[it.t],esc(it.n),body);if(editing)document.getElementById('pos')?.focus()}
 
 const FROM={tra:id=>isM(id),nol:id=>isM(id),rie:id=>!isM(id),man:id=>id!=='man'&&id!=='sma',sma:id=>id!=='sma'};
 const VISIBILI=['tra','nol','rie','man','sma'];
@@ -160,35 +195,35 @@ function move(c,k){
  if(CAU.find(x=>x.id===F.k).on===false)F.k=CAU.find(x=>!x.hidden&&x.on!==false).id;
  const it=I(F.it);fix(it);
  const kk=CAU.find(x=>x.id===F.k),unit=it.t==='cassa'?CTP(it):'pezzi',av=F.da?qIn(it,F.da):0;
- const step=(id,v,max,lab)=>`<div class="f"><span class="lab">${lab}</span><div class="step"><button data-st="${id}:-1" aria-label="Meno">−</button><input type="number" id="${id}" min="0" max="${max}" value="${v}" inputmode="numeric"><button data-st="${id}:1" aria-label="Più">+</button></div></div>`;
- let body=`<div class="shead"><div><p class="lab">Nuovo movimento</p><h2 class="ttl" style="font-size:22px">${kk.n}</h2></div><button class="x" data-close aria-label="Chiudi">✕</button></div>
- <div class="chips" style="margin-top:16px">${CAU.filter(x=>!x.hidden&&x.on!==false).map(x=>`<button class="chip ${x.id===F.k?'on':''}" data-k="${x.id}">${x.n}</button>`).join('')}</div>
- <p class="hint">${kk.h}</p>
- <div class="f"><span class="lab">Articolo</span><select id="fit">${CAT.map(ct=>`<optgroup label="${ct}">${ITEMS.filter(i=>i.cat===ct).map(i=>`<option value="${i.c}" ${i.c===F.it?'selected':''}>${i.c} · ${esc(i.n)}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
- if(!F.da){sheet(body+`<p class="empty">Nessun pezzo di questo articolo può fare questo movimento adesso.</p>`);return}
- const aSel=(F.k==='tra'||F.k==='rie')?`<select id="fa">${MAG.filter(m=>m.id!==F.da).map(m=>`<option value="${m.id}" ${m.id===F.a?'selected':''}>${esc(m.nome)}</option>`).join('')}</select>`:`<select disabled><option>${esc(M(F.a).nome)}</option></select>`;
- body+=`<div class="f two"><div><span class="lab" style="display:block;margin-bottom:8px">Da</span><select id="fda">${froms(it).map(m=>`<option value="${m.id}" ${m.id===F.da?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></div><span class="ar">→</span><div><span class="lab" style="display:block;margin-bottom:8px">A</span>${aSel}</div></div>`;
- const note=!isM(F.da)&&it.t!=='pezzo'&&it.pos[F.da]?`<p class="hint">${esc(M(F.da).nome)}: ${esc(it.pos[F.da])}</p>`:'';
+ const step=(id,v,max,lab)=>`<div class="bop-step"><span class="lab">${lab}</span><div class="ctl"><button data-st="${id}:-1" aria-label="Meno" ${v<=(id==='n'?1:0)?'disabled':''}>${ico('minus')}</button><input class="mz-num" type="number" id="${id}" min="0" max="${max}" value="${v}" inputmode="numeric" aria-label="Quantità"><button data-st="${id}:1" aria-label="Più" ${v>=max?'disabled':''}>${ico('plus')}</button></div></div>`;
+ let body=`<div class="bop-chips">${CAU.filter(x=>!x.hidden&&x.on!==false).map(x=>`<button class="bop-chip ${x.id===F.k?'on':''}" data-k="${x.id}">${esc(x.n)}</button>`).join('')}</div>
+ <p class="mz-hint" style="margin:-4px 0 18px">${esc(kk.h)}</p>`+
+ fld('Articolo',`<select class="inp" id="fit">${CAT.map(ct=>`<optgroup label="${esc(ct)}">${ITEMS.filter(i=>i.cat===ct).map(i=>`<option value="${esc(i.c)}" ${i.c===F.it?'selected':''}>${esc(i.c)} · ${esc(i.n)}</option>`).join('')}</optgroup>`).join('')}</select>`);
+ if(!F.da){sheet('Nuovo movimento',esc(kk.n),body+empty('Non disponibile','Nessun pezzo di questo articolo può fare questo movimento adesso.'));return}
+ const aSel=(F.k==='tra'||F.k==='rie')?`<select class="inp" id="fa">${MAG.filter(m=>m.id!==F.da).map(m=>`<option value="${m.id}" ${m.id===F.a?'selected':''}>${esc(m.nome)}</option>`).join('')}</select>`:`<select class="inp" disabled><option>${esc(M(F.a).nome)}</option></select>`;
+ body+=`<div class="mz-two">${fld('Da',`<select class="inp" id="fda">${froms(it).map(m=>`<option value="${m.id}" ${m.id===F.da?'selected':''}>${esc(m.nome)}</option>`).join('')}</select>`)}<span class="ar">→</span>${fld('A',aSel)}</div>`;
+ const note=!isM(F.da)&&it.t!=='pezzo'&&it.pos[F.da]?`<p class="mz-hint">${esc(M(F.da).nome)}: ${esc(it.pos[F.da])}</p>`:'';
  const rieSplit=F.k==='rie'&&F.da==='nol';
  if(it.t==='pezzo'){const ps=it.p.filter(p=>p.mag===F.da);
-  if(rieSplit)body+=`<div class="f"><span class="lab">Controllo al rientro</span>${ps.map(p=>`<div class="mrow"><div><b>${p.n}</b><em>${esc(p.pos)}</em></div><select data-es="${p.n}" style="background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px;min-height:44px">${[['','Resta fuori'],['ok','Integro'],['man','Danneggiato'],['sma','Mancante']].map(([v,l])=>`<option value="${v}" ${(F.es[p.n]||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div>`;
-  else body+=`<div class="f"><span class="lab">Quali pezzi</span><div class="pz">${ps.map(p=>`<label><input type="checkbox" value="${p.n}" ${F.sel.includes(p.n)?'checked':''} data-pick><b>${p.n}</b>${esc(p.pos)}</label>`).join('')}</div></div>`}
- else{body+=step('n',F.n,av,`${(unit==='casse'?'Quante ':'Quanti ')+unit}${F.k==='rie'?' rientrano':''}`)+`<p class="hint">${isM(F.da)?'Disponibili in '+esc(M(F.da).nome):'Ora '+esc(M(F.da).nome.toLowerCase())}: ${av} ${unit}${it.t==='cassa'?` (${fmt(av*it.pc)} pezzi)`:''}.</p>`+note;
-  if(rieSplit){body+=`<div class="card" style="margin-top:16px"><span class="lab">Controllo al rientro</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${step('dn',F.dn,F.n,'Danneggiati')}${step('mn',F.mn,F.n,'Mancanti')}</div><p class="hint" style="color:#fff">Integri che tornano in ${esc(M(F.a).nome)}: <b>${F.n-F.dn-F.mn}</b> ${unit}. I danneggiati vanno in manutenzione, i mancanti tra gli smarriti.</p></div>`}}
- if(F.k==='nol')body+=`<div class="f"><span class="lab">Cliente o evento</span><input type="text" id="fcl" value="${esc(F.cl)}" placeholder="Es. Matrimonio a Paestum"></div>
-  <div class="f" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><span class="lab" style="display:block;margin-bottom:8px">Rientro previsto</span><input type="date" id="fret" value="${F.ret}" style="width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:12px;font-size:16px;min-height:48px;color-scheme:dark"></div><div><span class="lab" style="display:block;margin-bottom:8px">N. documento</span><input type="text" id="fdoc" value="${esc(F.doc)}" placeholder="Facoltativo"></div></div>`;
- else if(F.k==='man')body+=`<div class="f"><span class="lab">Cosa va sistemato</span><input type="text" id="fpos" value="${esc(F.pos)}" placeholder="Es. gamba da saldare"></div>`;
- else if(F.k==='sma')body+=`<div class="f"><span class="lab">Note</span><input type="text" id="fpos" value="${esc(F.pos)}" placeholder="Es. non rientrato dal servizio del 3 dic"></div>${F.da==='nol'?`<label class="mrow" style="cursor:pointer"><span>Da addebitare al cliente</span><input type="checkbox" id="fadd" ${F.add?'checked':''} style="width:22px;height:22px;accent-color:#fff"></label>`:''}`;
- else body+=`<div class="f"><span class="lab">Posizione in ${esc(M(F.a).nome)}</span><input type="text" id="fpos" value="${esc(F.pos)}" placeholder="${esc((it.pos&&it.pos[F.a])||'Es. Corsia A, Scaffale 3')}"></div>`;
- body+=`<button class="btn" id="ok">Conferma ${kk.n.toLowerCase()}</button>`;
- sheet(body);check();const on=ov.querySelector('.chips .chip.on');if(on){const cs=on.parentNode;cs.scrollLeft=on.offsetLeft-cs.clientWidth/2+on.offsetWidth/2}}
+  if(rieSplit)body+=`<div class="bop-field"><span class="t-label">Controllo al rientro</span><div class="bop-card mz-rows">${ps.map(p=>`<div class="mz-mrow"><div><b>${esc(p.n)}</b><em>${esc(p.pos)}</em></div><select class="inp" data-es="${esc(p.n)}" style="width:auto;min-height:44px">${[['','Resta fuori'],['ok','Integro'],['man','Danneggiato'],['sma','Mancante']].map(([v,l])=>`<option value="${v}" ${(F.es[p.n]||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div></div>`;
+  else body+=`<div class="bop-field"><span class="t-label">Quali pezzi</span><div class="mz-pz">${ps.map(p=>`<label><input type="checkbox" value="${esc(p.n)}" ${F.sel.includes(p.n)?'checked':''} data-pick><b>${esc(p.n)}</b>${esc(p.pos)}</label>`).join('')}</div></div>`}
+ else{body+=`<div class="bop-card" style="padding-block:4px">${step('n',F.n,av,`${(unit==='casse'?'Quante ':'Quanti ')+unit}${F.k==='rie'?' rientrano':''}<small>${isM(F.da)?'Disponibili in '+esc(M(F.da).nome):'Ora '+esc(M(F.da).nome.toLowerCase())}: ${av} ${unit}${it.t==='cassa'?` (${fmt(av*it.pc)} pezzi)`:''}</small>`)}
+  ${rieSplit?step('dn',F.dn,F.n-F.mn,'Danneggiati<small>Vanno in manutenzione</small>')+step('mn',F.mn,F.n-F.dn,'Mancanti<small>Vanno tra gli smarriti</small>'):''}</div>`+note;
+  if(rieSplit)body+=`<p class="mz-hint" style="color:#fff">Integri che tornano in ${esc(M(F.a).nome)}: <b>${F.n-F.dn-F.mn}</b> ${unit}.</p>`;
+  body+='<div style="height:18px"></div>'}
+ if(F.k==='nol')body+=fld('Cliente o evento',`<input class="inp" type="text" id="fcl" value="${esc(F.cl)}" placeholder="Es. Matrimonio a Paestum">`)+
+  `<div class="bop-two" style="margin-bottom:18px">${fld('Rientro previsto',`<input class="inp" type="date" id="fret" value="${F.ret}" style="color-scheme:dark">`)}${fld('N. documento <span class="opt">facoltativo</span>',`<input class="inp" type="text" id="fdoc" value="${esc(F.doc)}">`)}</div>`;
+ else if(F.k==='man')body+=fld('Cosa va sistemato',`<input class="inp" type="text" id="fpos" value="${esc(F.pos)}" placeholder="Es. gamba da saldare">`);
+ else if(F.k==='sma')body+=fld('Note',`<input class="inp" type="text" id="fpos" value="${esc(F.pos)}" placeholder="Es. non rientrato dal servizio del 3 dic">`)+(F.da==='nol'?`<label class="mz-mrow" style="cursor:pointer"><span>Da addebitare al cliente</span><input type="checkbox" id="fadd" ${F.add?'checked':''} class="mz-ck"></label>`:'');
+ else body+=fld('Posizione in '+esc(M(F.a).nome),`<input class="inp" type="text" id="fpos" value="${esc(F.pos)}" placeholder="${esc((it.pos&&it.pos[F.a])||'Es. Corsia A, Scaffale 3')}">`);
+ body+=`<button class="btn wide" id="ok" style="margin-top:8px">Conferma ${esc(kk.n.toLowerCase())}</button>`;
+ sheet('Nuovo movimento',esc(kk.n),body);check();const on=ovq('.bop-chips .bop-chip.on');if(on){const cs=on.parentNode;cs.scrollLeft=on.offsetLeft-cs.clientWidth/2+on.offsetWidth/2}}
 
 function check(){const b=document.getElementById('ok');if(!b)return;const it=I(F.it),av=qIn(it,F.da);let ok;
  if(it.t==='pezzo')ok=F.k==='rie'&&F.da==='nol'?Object.values(F.es).some(Boolean):F.sel.length>0;
  else ok=F.n>=1&&F.n<=av&&F.dn+F.mn<=F.n;
  if(F.k==='nol')ok=ok&&F.cl.trim().length>0;
  b.disabled=!ok}
-
 async function doMove(){const it=I(F.it),pos=F.pos.trim();let note=pos;
  if(F.k==='nol')note=[F.cl.trim(),F.ret?'rientro '+D(F.ret):'',F.doc.trim()?'doc. '+F.doc.trim():''].filter(Boolean).join(' · ');
  if(F.k==='sma'&&F.add)note=(pos?pos+' · ':'')+'da addebitare';
@@ -213,33 +248,69 @@ async function doMove(){const it=I(F.it),pos=F.pos.trim();let note=pos;
    if(note||!it.pos[F.a])await posiziona(it,F.a,note||(isM(F.a)&&isM(F.da)?it.pos[F.da]||'':''))}
  },`${KN(F.k)} registrato`)}
 
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 
-document.addEventListener('click',e=>{const t=e.target.closest('button,[data-close],#bg,label');if(!t)return;
+let toastT;
+function toast(msg,err){const o=document.querySelector('.bop-toast');if(o)o.remove();
+ const t=document.createElement('div');t.className='bop-toast'+(err?' err':'');t.setAttribute('role','status');
+ t.innerHTML=(err?'':'<svg class="tk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>')+`<span>${esc(msg)}</span>`;
+ root.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3200)}
+
+/* ---------- cornice: la barra in alto e il menu sono già nella pagina e restano fermi ---------- */
+const MODULI=[{id:'staffing',nome:'Staffing',sub:'Ordini delle strutture',ico:'list',url:'/'},{id:'magazzino',nome:'Magazzino noleggio',sub:'Attrezzature e movimenti',ico:'grid',url:'/magazzino/'}];
+const NAV=[['home','Magazzini','home'],['art','Articoli','box'],['mov','Movimenti','clock'],['ges','Gestione','sliders']];
+const voce=m=>{const cur=m.id==='magazzino';return `<button class="mod-it${cur?' on':''}" role="menuitem" data-mod="${m.url}">${ico(m.ico)}<span><b>${m.nome}</b><small>${cur?'Aperto ora':m.sub}</small></span>${cur?ico('check'):''}</button>`};
+const navBtn=n=>`<button data-v="${n[0]}" class="${S.v===n[0]?'on':''}">${ico(n[2])}${n[1]}</button>`;
+function cornice(){
+ const r=root.querySelector('.bop-top .top-r'),rit=ritardi().length;
+ r.innerHTML=`<button class="who mod-btn" aria-haspopup="menu" aria-label="Cambia sezione" data-moduli><b>Area riservata</b><span>Magazzino noleggio${ico('next')}</span></button>`+
+  `<button class="bop-bell${rit?' has':''}" aria-label="${rit?plur(rit,'rientro in ritardo','rientri in ritardo'):'Avvisi'}" data-ritardi>${ico('bell')}${rit?`<i>${rit>9?'9+':rit}</i>`:''}</button>`;
+ root.querySelector('.bop-nav-in').innerHTML=`<div class="nav-mod"><div class="mod-lab">Gestionale</div>${MODULI.map(voce).join('')}</div>`+
+  NAV.slice(0,2).map(navBtn).join('')+`<button class="fab" id="fab" aria-label="Nuovo movimento"><i>${ico('plus')}</i>Nuovo</button>`+NAV.slice(2).map(navBtn).join('')}
+function menuModuli(btn){
+ const old=root.querySelector('.bop-mod-menu');if(old)return old.remove();
+ const b=btn.getBoundingClientRect();
+ root.insertAdjacentHTML('beforeend',`<div class="bop-mod-menu" role="menu" style="top:${Math.round(b.bottom+10)}px;right:${Math.max(12,Math.round(innerWidth-b.right))}px"><div class="mod-lab">Gestionale Boffa Eventi</div>${MODULI.map(voce).join('')}</div>`)}
+function scheletro(){const r=c=>`<i class="sk ${c}"></i>`;
+ swapMain(`<main class="bop-main bop-skel" aria-busy="true" aria-label="Caricamento">${r('l1')}${r('t1')}${r('hero')}<div class="sk-row">${r('k')}${r('k')}</div>${r('l1')}${r('row')}${r('row')}${r('row')}</main>`)}
+function swapMain(html){const t=document.createElement('template');t.innerHTML=html;const n=t.content.firstElementChild,o=root.querySelector(':scope > .bop-main');o?o.replaceWith(n):root.querySelector('.bop-top').after(n);return n}
+let anim=true;
+function render(){
+ swapMain(`<main class="bop-main${anim?' enter':''}"><div>${{home,art,mov,cod,ges}[S.v]()}</div></main>`);anim=false;
+ const nv=S.v==='cod'?'ges':S.v;root.querySelectorAll('.bop-nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===nv));
+ const rit=ritardi().length,bell=root.querySelector('.bop-bell');
+ if(bell&&bell.classList.contains('has')!==!!rit)cornice()}
+function go(v){S.v=v;anim=true;render();scrollTo(0,0)}
+
+document.addEventListener('click',e=>{
+ const mm=root.querySelector('.bop-mod-menu');if(mm&&!e.target.closest('.bop-mod-menu,[data-moduli]'))mm.remove();
+ const t=e.target.closest('button,[data-close],#bg,label');if(!t)return;
  if(t.id==='bg'&&e.target===t)return close();
  if(t.matches('[data-close]'))return close();
+ if(t.dataset.moduli!==undefined)return menuModuli(t);
+ if(t.dataset.mod){if(t.dataset.mod==='/magazzino/'){if(mm)mm.remove();return}return location.href=t.dataset.mod}
+ if(t.dataset.ritardi!==undefined)return ritardiSheet();
  if(t.dataset.v)return go(t.dataset.v);
- if(t.dataset.go)return go(t.dataset.go);
- if(t.id==='fab'){if(!ITEMS.length)return toast('Prima crea un articolo in Gestione');return move(F.it&&I(F.it)?null:ITEMS[0].c)}
- if(t.dataset.mag){S.mag=t.dataset.mag;S.cat='Tutti';return go('art')}
+ if(t.dataset.go){close();return go(t.dataset.go)}
+ if(t.id==='fab'){if(!ITEMS.length)return toast('Prima crea un articolo in Gestione',true);return move(F.it&&I(F.it)?null:ITEMS[0].c)}
+ if(t.dataset.mag){close();S.mag=t.dataset.mag;S.cat='Tutti';return go('art')}
  if(t.dataset.fm!==undefined){S.mag=t.dataset.fm;return render()}
  if(t.dataset.fc){S.cat=t.dataset.fc;return render()}
- if(t.dataset.it)return detail(t.dataset.it);
- if(t.dataset.editpos)return detail(ov.querySelector('[data-move]').dataset.move,t.dataset.editpos);
- if(t.dataset.savepos){const it=I(ov.querySelector('[data-move]').dataset.move),v=document.getElementById('pos').value.trim(),m=t.dataset.savepos;return salva(()=>posiziona(it,m,v),'Posizione aggiornata',()=>detail(it.c))}
+ if(t.dataset.it){close();return detail(t.dataset.it)}
+ if(t.dataset.editpos)return detail(ovq('[data-move]').dataset.move,t.dataset.editpos);
+ if(t.dataset.savepos){const it=I(ovq('[data-move]').dataset.move),v=document.getElementById('pos').value.trim(),m=t.dataset.savepos;return salva(()=>posiziona(it,m,v),'Posizione aggiornata',()=>detail(it.c))}
  if(t.dataset.move)return move(t.dataset.move,'tra');
  if(t.dataset.k)return move(null,t.dataset.k);
  if(t.dataset.add)return addSheet(t.dataset.add);
  if(t.dataset.ren){const[k,id]=t.dataset.ren.split(':');return renSheet(k,id)}
- if(t.dataset.saveren){const[k,id]=t.dataset.saveren.split(':'),v=document.getElementById('rn').value.trim();if(!v)return toast('Scrivi un nome');return salva(async()=>{if(k==='mag')must(await sb.from('luoghi').update({nome:v}).eq('id',id));else must(await sb.from('causali').update({nome:v}).eq('id',CAU.find(x=>x.id===id).uuid))},'Salvato')}
- if(t.dataset.saveadd){const v=document.getElementById('rn').value.trim();if(!v)return toast('Scrivi un nome');
-  if(t.dataset.saveadd==='mag'){if(MAG.some(m=>m.nome.toLowerCase()===v.toLowerCase()))return toast('Nome già usato');return salva(async()=>must(await sb.from('luoghi').insert({nome:v,tipo:'magazzino',ordine:MAG.length+1})),'Magazzino aggiunto')}
-  const sg=(document.getElementById('rs').value.trim().toUpperCase().replace(/[^A-Z]/g,'')||sig3(v)).padEnd(3,'X').slice(0,3);if(CAT.includes(v)||Object.values(SIG).includes(sg))return toast('Nome o sigla già usati');
+ if(t.dataset.saveren){const[k,id]=t.dataset.saveren.split(':'),v=document.getElementById('rn').value.trim();if(!v)return toast('Scrivi un nome',true);return salva(async()=>{if(k==='mag')must(await sb.from('luoghi').update({nome:v}).eq('id',id));else must(await sb.from('causali').update({nome:v}).eq('id',CAU.find(x=>x.id===id).uuid))},'Salvato')}
+ if(t.dataset.saveadd){const v=document.getElementById('rn').value.trim();if(!v)return toast('Scrivi un nome',true);
+  if(t.dataset.saveadd==='mag'){if(MAG.some(m=>m.nome.toLowerCase()===v.toLowerCase()))return toast('Nome già usato',true);return salva(async()=>must(await sb.from('luoghi').insert({nome:v,tipo:'magazzino',ordine:MAG.length+1})),'Magazzino aggiunto')}
+  const sg=(document.getElementById('rs').value.trim().toUpperCase().replace(/[^A-Z]/g,'')||sig3(v)).padEnd(3,'X').slice(0,3);if(CAT.includes(v)||Object.values(SIG).includes(sg))return toast('Nome o sigla già usati',true);
   return salva(async()=>must(await sb.from('categorie').insert({nome:v,sigla:sg,ordine:CAT.length+1})),'Categoria aggiunta')}
  if(t.dataset.gt){G.t=t.dataset.gt;return artSheet()}
  if(t.dataset.saveart!==undefined)return saveArt();
  if(t.dataset.exp!==undefined)return exportSheet();
- if(t.dataset.logout!==undefined)return sb.auth.signOut();
+ if(t.dataset.logout!==undefined)return esci();
  if(t.dataset.st){const[id,d]=t.dataset.st.split(':');F[id]=Math.max(id==='n'?1:0,(+F[id]||0)+(+d));return move()}
  if(t.id==='ok'&&!t.disabled){t.disabled=true;return doMove()}
 });
@@ -248,7 +319,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fda'){F.da=t.value;F.sel=[];F.es={};F.dn=0;F.mn=0;return move()}
  if(t.id==='fa'){F.a=t.value;return move()}
  if(['n','dn','mn'].includes(t.id)){F[t.id]=+t.value||0;return move()}
- if(t.matches('[data-pick]')){F.sel=[...ov.querySelectorAll('[data-pick]:checked')].map(x=>x.value);return check()}
+ if(t.matches('[data-pick]')){F.sel=[...root.querySelectorAll('[data-pick]:checked')].map(x=>x.value);return check()}
  if(t.dataset.es!==undefined){F.es[t.dataset.es]=t.value;return check()}
  if(t.id==='fadd')F.add=t.checked;
  if(t.id==='fret')F.ret=t.value;
@@ -266,7 +337,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='gpc')G.pc=+t.value||1;
  if(t.dataset.gq)G.q[t.dataset.gq]=Math.max(0,+t.value||0);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();const mm=root.querySelector('.bop-mod-menu');if(mm)mm.remove()}});
 
 // ---------------- Database ----------------
 function must(r){if(r.error)throw new Error(r.error.message);return r.data}
@@ -303,7 +374,7 @@ async function load(){
   const codici=(m.movimenti_unita||[]).map(x=>U[x.unita_id]&&U[x.unita_id].codice).filter(Boolean);
   const qt=codici.length?codici.join(', '):conf?`${m.quantita} ${a.confezione==='cartone'?'cartoni':'casse'} (${fmt(m.quantita*a.pezzi_per_confezione)} pz)`:`${m.quantita} pezzi`;
   const txt=[qt,m.cliente_evento,m.rientro_previsto?'rientro '+D(m.rientro_previsto):'',m.documento?'doc. '+m.documento:'',m.nota,m.addebito_cliente?'da addebitare':''].filter(Boolean).join(' · ');
-  return {d:DT(m.data),k:(CAU.find(k=>k.uuid===m.causale_id)||{}).id,it:a?a.codice:'',da:m.da_luogo_id?UID(m.da_luogo_id):null,a:m.a_luogo_id?UID(m.a_luogo_id):'dis',txt}}).filter(m=>m.it);
+  const dd=new Date(m.data);return {d:DT(m.data),d1:dd.toDateString()===new Date().toDateString()?'Oggi':MM[dd.getMonth()].slice(0,3),d2:String(dd.getDate()),ri:m.rientro_previsto,cl:m.cliente_evento,k:(CAU.find(k=>k.uuid===m.causale_id)||{}).id,it:a?a.codice:'',da:m.da_luogo_id?UID(m.da_luogo_id):null,a:m.a_luogo_id?UID(m.a_luogo_id):'dis',txt}}).filter(m=>m.it);
 }
 
 // Un movimento nel database (con le unità, per gli articoli seguiti pezzo per pezzo)
@@ -317,35 +388,17 @@ async function posiziona(it,m,testo){must(await sb.from('ubicazioni').upsert({ar
 // Salva, ricarica i dati e ridisegna. Se qualcosa va storto lo dice, senza perdere nulla.
 async function salva(fn,msg,dopo){
  try{await fn();await load();close();render();if(dopo)dopo();toast(msg)}
- catch(e){console.error(e);toast('Non salvato: '+(e.message||'errore'));const b=document.getElementById('ok');if(b)b.disabled=false}
+ catch(e){console.error(e);toast('Non salvato: '+(e.message||'errore'),true);const b=document.getElementById('ok');if(b)b.disabled=false}
 }
 
-// ---------------- Accesso ----------------
-function loginView(msg=''){
- document.body.classList.add('out');close();
- app.innerHTML=`<div class="login"><form class="login-in" id="login" autocomplete="on">
-  <img class="sym" src="/assets/icon-512.png" alt=""><img class="riga" src="${LOGO}" alt="Boffa Eventi">
-  <p class="lab" style="text-align:center">Area riservata</p><h1 class="ttl">Gestionale</h1>
-  <div class="f"><span class="lab">Email</span><input type="email" id="le" autocomplete="username" required></div>
-  <div class="f"><span class="lab">Password</span><input type="password" id="lp" autocomplete="current-password" required></div>
-  <button class="btn" type="submit" id="lb">Entra</button><p class="err" id="lerr">${esc(msg)}</p></form></div>`;
-}
-document.addEventListener('submit',async e=>{if(e.target.id!=='login')return;e.preventDefault();
- const b=document.getElementById('lb');b.disabled=true;
- const {error}=await sb.auth.signInWithPassword({email:document.getElementById('le').value.trim(),password:document.getElementById('lp').value});
- if(error){b.disabled=false;document.getElementById('lerr').textContent=error.message.includes('Invalid')?'Email o password non corrette.':'Accesso non riuscito: '+error.message}});
 
-let avviato=null;
-async function start(session){
- if(!session){avviato=null;return loginView()}
- if(avviato===session.user.id)return;avviato=session.user.id;
- app.innerHTML='<div class="wait"><div class="spin" role="status" aria-label="Caricamento"></div></div>';
- try{
-  const p=must(await sb.from('profili').select('*').eq('user_id',session.user.id).maybeSingle());
-  if(!p||!p.attivo||!['amministratore','magazzino'].includes(p.ruolo)){avviato=null;await sb.auth.signOut();return loginView('Questo accesso non è abilitato al magazzino.')}
-  ME={nome:p.nome,email:session.user.email,ruolo:p.ruolo};
-  await load();document.body.classList.remove('out');render();
- }catch(e){console.error(e);avviato=null;app.innerHTML=`<div class="wait"><p>Non riesco a caricare i dati.<br><button class="lnk" onclick="location.reload()">Riprova</button></p></div>`}
-}
-sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>start(session),0)});
+// ---------------- Accesso (comune a tutto il gestionale) ----------------
+function splashOut(){const sp=document.getElementById('bop-splash');if(!sp||sp.dataset.out)return;sp.dataset.out='1';
+ setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),600)},Math.max(0,2500-performance.now()))}
+accesso({ruoli:['amministratore','magazzino'],pronto:async({session,profilo})=>{
+ ME={nome:profilo.nome,email:session.user.email,ruolo:profilo.ruolo};
+ cornice();scheletro();
+ try{await load();cornice();render()}
+ catch(e){console.error(e);swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`)}
+ splashOut()}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
