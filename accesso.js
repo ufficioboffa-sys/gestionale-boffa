@@ -71,7 +71,7 @@ export function prepara(urls) {
 export async function esci() {
   try {
     sessionStorage.removeItem('gx-dentro'); sessionStorage.removeItem(PK);
-    Object.keys(localStorage).filter(k => /^(bop-c-regia|gx-cache)/.test(k)).forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => /^(bop-c-|gx-cache)/.test(k)).forEach(k => localStorage.removeItem(k));
   } catch {}
   await sb.auth.signOut(); location.href = '/';
 }

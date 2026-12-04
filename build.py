@@ -32,19 +32,19 @@ css = ''.join((R / f).read_text() + '\n' for f in ['css/fonts.css', 'ordini/app.
 
 # 2 · moduli condivisi, dal basso verso l'alto (ogni file prende l'impronta di quelli che usa)
 versiona(['accesso.js'], ['/vendor/supabase.js', '/config.js'])
-versiona(['avvio.js', 'magazzino/app.js'], ['/accesso.js'])
+versiona(['avvio.js', 'area.js', 'magazzino/app.js'], ['/accesso.js'])
 
 # 3 · versioni compresse
 esbuild(['ordini/app.js', '--minify', '--target=es2018', '--outfile=ordini/app.min.js'])
 esbuild(['magazzino/app.js', '--minify', '--format=esm', '--target=es2020', '--outfile=magazzino/app.min.js'])
-versiona(['avvio.js', 'struttura.js'], ['/ordini/app.min.js'])
+versiona(['avvio.js', 'area.js', 'struttura.js'], ['/ordini/app.min.js'])
 versiona(['magazzino/app.js'], ['/ordini/app.min.js'])
 esbuild(['magazzino/app.js', '--minify', '--format=esm', '--target=es2020', '--outfile=magazzino/app.min.js'])
 versiona(['avvio.js'], ['/magazzino/app.min.js'])
 
 # 4 · pagine
-pagine = ['index.html', 'magazzino/index.html', 's.html']
-versiona(pagine, ['/css/gestionale.min.css', '/avvio.js', '/struttura.js', '/magazzino/app.min.js', '/ordini/app.min.js',
+pagine = ['index.html', 'magazzino/index.html', 's.html', 'area/index.html']
+versiona(pagine, ['/css/gestionale.min.css', '/avvio.js', '/area.js', '/struttura.js', '/magazzino/app.min.js', '/ordini/app.min.js',
                   '/accesso.js', '/config.js', '/vendor/supabase.js'])
 for f in ['ordini/app.min.js', 'magazzino/app.min.js', 'css/gestionale.min.css', 'vendor/supabase.js']:
     print(f'{f:28} {(R / f).stat().st_size:>8,} byte')

@@ -84,9 +84,9 @@
 	function api(path, body) {
 		var url = C.rest + path;
 		var opt = { method: body ? 'POST' : 'GET', headers: { 'x-app-origin': location.origin }, cache: 'no-store' };
-		if (!OWNER) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(C.k);
+		if (!OWNER && C.k) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(C.k);
 		if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-		var chiave = OWNER && C.token ? C.token() : Promise.resolve(null);
+		var chiave = C.token ? C.token() : Promise.resolve(null);
 		return chiave.then(function (t) { if (t) opt.headers.Authorization = 'Bearer ' + t; return fetch(url, opt); }).then(function (r) {
 			return r.json().catch(function () { return null; }).then(function (j) {
 				if (!r.ok) throw new Error((j && j.message) || 'Connessione non riuscita. Riprovate tra poco.');
@@ -96,7 +96,7 @@
 	}
 
 	/* copia dell'ultima lettura su questo telefono: se manca la rete l'app si apre lo stesso, in sola lettura */
-	var CKEY = 'bop-c-' + (OWNER ? 'regia' : String(C.k || '').slice(0, 10));
+	var CKEY = 'bop-c-' + (OWNER ? 'regia' : C.k ? String(C.k).slice(0, 10) : 'area');
 	function offline(on) {
 		var el = document.querySelector('.bop-offline');
 		if (on && !el) document.body.appendChild(h('div', { class: 'bop-offline', role: 'status', text: 'Senza rete · ultimi dati' }));
@@ -452,7 +452,7 @@
 			NOT.stato === 'off' ? h('button', { class: 'btn sm', onclick: function (e) { notAttiva(e.currentTarget); } }, ico('bell'), 'Attiva') :
 			NOT.stato === 'on' && sempre ? h('div', { class: 'not-az' }, h('button', { class: 'btn sm', onclick: function (e) { notProva(e.currentTarget); } }, ico('bell'), 'Prova'), h('button', { class: 'btn sm quiet', onclick: function (e) { notDisattiva(e.currentTarget); } }, 'Disattiva')) : null);
 	}
-	function guidaKey() { return OWNER ? 'bop-guida-regia' : 'bop-guida-' + String(C.k || '').slice(0, 10); }
+	function guidaKey() { return OWNER ? 'bop-guida-regia' : 'bop-guida-' + (C.k ? String(C.k).slice(0, 10) : 'area'); }
 	function guida() {
 		if (document.querySelector('.bop-guida')) return;
 		var st = S.data.struttura || {}, banq = st.tipo === 'banqueting';
@@ -578,6 +578,7 @@
 		var app = device().app;
 		var cn = cardNotifiche(false); if (cn) { cn.style.marginTop = '24px'; add(wrap, cn); }
 		add(wrap, h('button', { class: 'gd-again', onclick: guida }, 'Rivedi la guida'));
+		if (C.esci) add(wrap, h('button', { class: 'gd-again', onclick: C.esci }, 'Esci'));
 		if (!app && !lsGet('bop-home-ok')) {
 			add(wrap, h('div', { class: 'bop-hlist', style: 'margin-top:24px' },
 				h('div', null, h('b', { text: 'Usatela come app' }), h('span', { text: testoHome() })),
@@ -943,7 +944,7 @@
 
 	function vStrutture() {
 		var wrap = h('div'), strs = S.data.strutture;
-		add(wrap, head('Link personali', 'Strutture'));
+		add(wrap, head('Accessi delle strutture', 'Strutture'));
 		var nf = { nome: '', tipo: 'banqueting', modulo: 'unita' };
 		var nome = h('input', { class: 'inp', placeholder: 'Nome della struttura', maxlength: '80' });
 		function seg(opts, key) {
@@ -962,8 +963,12 @@
 			h('div', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Come ordinano' }), seg([['unita', 'Numero di persone'], ['ruoli', 'Per ruoli']], 'modulo')),
 			h('button', { class: 'btn wide', onclick: function (e) {
 				if (!nome.value.trim()) { toast('Scrivete il nome della struttura', true); nome.focus(); return; }
-				strAct({ azione: 'aggiungi', nome: nome.value.trim(), tipo: nf.tipo, modulo: nf.modulo }, e.currentTarget, 'Struttura aggiunta. Copiate il link e mandatelo al direttore.');
+				strAct({ azione: 'aggiungi', nome: nome.value.trim(), tipo: nf.tipo, modulo: nf.modulo }, e.currentTarget, S.data.linkAttivi ? 'Struttura aggiunta. Copiate il link e mandatelo al direttore.' : 'Struttura aggiunta. Ora create il suo accesso.');
 			} }, ico('plus'), 'Aggiungi struttura')));
+		add(wrap, sec('Link segreti'));
+		add(wrap, h('div', { class: 'bop-hlist bop-notif' + (S.data.linkAttivi ? ' on' : '') },
+			h('div', null, h('b', { text: S.data.linkAttivi ? 'Accesi' : 'Spenti' }), h('span', { text: S.data.linkAttivi ? 'Oltre che con email e password, ogni struttura può entrare anche dal suo link.' : 'Le strutture entrano solo con email e password. I vecchi link non si aprono.' })),
+			h('button', { class: 'btn sm ' + (S.data.linkAttivi ? 'ghost' : 'quiet'), onclick: function (e) { strAct({ azione: 'link_attivi', attivi: !S.data.linkAttivi }, e.currentTarget, S.data.linkAttivi ? 'Link spenti' : 'Link accesi'); } }, S.data.linkAttivi ? 'Spegni' : 'Riaccendi')));
 		var cn2 = cardNotifiche(true);
 		if (cn2) { add(wrap, sec('Notifiche')); add(wrap, cn2); }
 		add(wrap, sec('Copia dei dati'));
@@ -1009,24 +1014,82 @@
 					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
 			return card;
 		}
-		add(card, h('div', { class: 'link' }, ico('ext'), h('span', { text: s.link })));
-		add(card, h('div', { class: 'btns' },
-			h('button', { class: 'btn sm', onclick: function () { copy(s.link, 'Link copiato: mandatelo al direttore'); } }, ico('copy'), 'Copia link'),
-			h('a', { class: 'btn sm ghost', href: s.link, target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none' }, 'Apri'),
+		add(card, accessiStruttura(s));
+		if (S.data.linkAttivi) {
+			add(card, h('div', { class: 'link' }, ico('ext'), h('span', { text: s.link })));
+			add(card, h('div', { class: 'btns', style: 'margin-bottom:8px' },
+				h('button', { class: 'btn sm ghost', onclick: function () { copy(s.link, 'Link copiato: mandatelo al direttore'); } }, ico('copy'), 'Copia link'),
+				h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = { id: s.id, what: 'link' }; render(); } }, 'Nuovo link')));
+		}
+		add(card, h('div', { class: 'btns', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
 			h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = { id: s.id, what: 'edit' }; render(); } }, 'Modifica'),
-			h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = { id: s.id, what: 'link' }; render(); } }, 'Nuovo link'),
-			h('button', { class: 'btn sm ghost', onclick: function (e) { strAct({ azione: 'modifica', id: s.id, sospesa: !s.sospesa }, e.currentTarget, s.sospesa ? 'Struttura riattivata' : 'Struttura sospesa: il link non funziona più'); } }, s.sospesa ? 'Riattiva' : 'Sospendi'),
+			h('button', { class: 'btn sm ghost', onclick: function (e) { strAct({ azione: 'modifica', id: s.id, sospesa: !s.sospesa }, e.currentTarget, s.sospesa ? 'Struttura riattivata' : 'Struttura sospesa: non può più entrare'); } }, s.sospesa ? 'Riattiva' : 'Sospendi'),
 			h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = { id: s.id, what: 'del' }; render(); } }, 'Rimuovi')));
 		if (ck === 'link' || ck === 'del') {
-			add(card, h('div', { class: 'bop-confirm' }, h('p', { text: ck === 'link' ? 'Il link attuale smetterà di funzionare subito. Dovrete mandare quello nuovo al direttore.' : 'La struttura verrà rimossa e il suo link smetterà di funzionare. Gli ordini già fatti restano nel riepilogo.' }),
+			add(card, h('div', { class: 'bop-confirm' }, h('p', { text: ck === 'link' ? 'Il link attuale smetterà di funzionare subito. Dovrete mandare quello nuovo al direttore.' : 'La struttura verrà rimossa e i suoi accessi smetteranno di funzionare. Gli ordini già fatti restano nel riepilogo.' }),
 				h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) { strAct(ck === 'link' ? { azione: 'nuovo_link', id: s.id } : { azione: 'rimuovi', id: s.id }, e.currentTarget, ck === 'link' ? 'Nuovo link creato' : 'Struttura rimossa'); } }, ck === 'link' ? 'Crea nuovo link' : 'Rimuovi'),
 					h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
 		}
 		return card;
 	}
-	function strAct(body, btn, msg) {
+	/* accessi con email e password: li crea e li gestisce solo il titolare */
+	function pwCasuale() { var c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(12)), o = ''; for (var i = 0; i < 12; i++) o += c[b[i] % c.length]; return o; }
+	function testoAccesso(email, pw) { return 'Gestionale Boffa Eventi\n' + location.origin + '\nEmail: ' + email + '\nPassword: ' + pw; }
+	function quando(t) { if (!t) return 'Non è ancora entrato'; var d = new Date(t); return 'Ultimo accesso ' + d.getDate() + ' ' + MM[d.getMonth()].slice(0, 3) + ' alle ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+	function campoPw(inp) {
+		return h('div', { class: 'acc-pw' }, inp, h('button', { type: 'button', class: 'btn sm ghost', onclick: function () { inp.value = pwCasuale(); inp.focus(); } }, 'Genera'));
+	}
+	function accessiStruttura(s) {
+		var box = h('div', { class: 'acc' }), acc = s.accessi || [], ck = S.confirm;
+		add(box, h('span', { class: 't-label', text: acc.length ? plur(acc.length, 'accesso', 'accessi') : 'Accessi' }));
+		if (S.cred && S.cred.id === s.id) {
+			add(box, h('div', { class: 'acc-ok' }, h('b', { text: 'Accesso pronto' }), h('pre', { text: S.cred.testo }),
+				h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(S.cred.testo, 'Dati copiati: mandateli al direttore'); } }, ico('copy'), 'Copia i dati'),
+					h('button', { class: 'btn sm quiet', onclick: function () { S.cred = null; render(); } }, 'Fatto'))));
+		}
+		acc.forEach(function (a) {
+			var row = h('div', { class: 'acc-row' + (a.attivo ? '' : ' off') },
+				h('div', { class: 'acc-who' }, h('b', { text: a.email }), h('span', { text: (a.attivo ? '' : 'Sospeso · ') + quando(a.ultimo) })));
+			var mio = ck && ck.id === a.user_id ? ck.what : null;
+			if (mio === 'pw') {
+				var pi = h('input', { class: 'inp', type: 'text', autocomplete: 'new-password', placeholder: 'Nuova password (almeno 8 caratteri)', spellcheck: 'false' });
+				add(row, h('div', { class: 'acc-form' }, campoPw(pi), h('div', { class: 'btns' },
+					h('button', { class: 'btn sm', onclick: function (e) { var pw = pi.value.trim(); if (pw.length < 8) { toast('La password deve avere almeno 8 caratteri', true); return; }
+						strAct({ azione: 'accesso_password', user_id: a.user_id, password: pw }, e.currentTarget, 'Password cambiata', function () { S.cred = { id: s.id, testo: testoAccesso(a.email, pw) }; }); } }, 'Salva password'),
+					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
+				setTimeout(function () { pi.focus(); }, 0);
+			} else if (mio === 'delacc') {
+				add(row, h('div', { class: 'bop-confirm' }, h('p', { text: 'Questo accesso verrà eliminato: con questa email non si potrà più entrare.' }),
+					h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) { strAct({ azione: 'accesso_rimuovi', user_id: a.user_id }, e.currentTarget, 'Accesso eliminato'); } }, 'Elimina'),
+						h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
+			} else {
+				add(row, h('div', { class: 'acc-az' },
+					h('button', { onclick: function () { S.confirm = { id: a.user_id, what: 'pw' }; render(); } }, 'Nuova password'),
+					h('button', { onclick: function (e) { strAct({ azione: 'accesso_attivo', user_id: a.user_id, attivo: !a.attivo }, e.currentTarget, a.attivo ? 'Accesso sospeso' : 'Accesso riattivato'); } }, a.attivo ? 'Sospendi' : 'Riattiva'),
+					h('button', { onclick: function () { S.confirm = { id: a.user_id, what: 'delacc' }; render(); } }, 'Elimina')));
+			}
+			add(box, row);
+		});
+		if (ck && ck.id === s.id && ck.what === 'acc') {
+			var em = h('input', { class: 'inp', type: 'email', autocomplete: 'off', placeholder: 'Email del direttore o del responsabile', spellcheck: 'false' });
+			var pw = h('input', { class: 'inp', type: 'text', autocomplete: 'new-password', placeholder: 'Password (almeno 8 caratteri)', spellcheck: 'false', value: pwCasuale() });
+			add(box, h('div', { class: 'acc-form' }, em, campoPw(pw),
+				h('p', { class: 'soft', style: 'font-size:13px;margin:2px 0 4px', text: 'Dopo la creazione potrete copiare email, password e indirizzo da mandare alla struttura.' }),
+				h('div', { class: 'btns' },
+					h('button', { class: 'btn sm', onclick: function (e) { var mail = em.value.trim(), p = pw.value.trim();
+						if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('Scrivete un indirizzo email valido', true); em.focus(); return; }
+						if (p.length < 8) { toast('La password deve avere almeno 8 caratteri', true); pw.focus(); return; }
+						strAct({ azione: 'accesso_nuovo', id: s.id, email: mail, password: p }, e.currentTarget, 'Accesso creato', function () { S.cred = { id: s.id, testo: testoAccesso(mail.toLowerCase(), p) }; }); } }, ico('plus'), 'Crea accesso'),
+					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
+			setTimeout(function () { em.focus(); }, 0);
+		} else {
+			add(box, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: s.id, what: 'acc' }; S.cred = null; render(); } }, ico('plus'), acc.length ? 'Aggiungi un altro accesso' : 'Crea l\'accesso con email e password'));
+		}
+		return box;
+	}
+	function strAct(body, btn, msg, dopo) {
 		if (btn) btn.disabled = true;
-		api('/admin/strutture', body).then(function (d) { S.data = d; S.confirm = null; render(); toast(msg); }).catch(function (e) { if (btn) btn.disabled = false; toast(e.message, true); });
+		api('/admin/strutture', body).then(function (d) { S.data = d; S.confirm = null; if (dopo) dopo(); render(); toast(msg); }).catch(function (e) { if (btn) btn.disabled = false; toast(e.message, true); });
 	}
 
 	/* ---------- schede dal basso ---------- */
