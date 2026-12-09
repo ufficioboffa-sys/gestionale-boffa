@@ -242,7 +242,7 @@ const linkOf = (s: S, app: string) => app + '/s/' + s.token;
 async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const list = (await query(null, 400)).map(r => toArray(r, true));
   const io = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null;
-  const base = { ruolo, utente: io?.nome || '', ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0) };
+  const base = { ruolo, utente: io?.nome || '', titolare: uid === await titolare(), ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0) };
   if (ruolo !== 'amministratore') return { ...base, strutture: Object.values(await strutture()).map(s => ({ ...publicStruttura(s), sospesa: s.sospesa })) };
   const strs = Object.values(await strutture()).map(s => ({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, sospesa: s.sospesa, visto: s.visto, link: linkOf(s, app) }));
   const tutti = await accessi(['struttura', 'amministratore', 'ordini']);
@@ -309,6 +309,16 @@ async function admUpdate(id: number, inp: D, coda: Avviso[]) {
   if (inp.riapri) d.chiusura = null;
   d.aggiornato = now(); await salva(id, d, extra);
   return toArray((await riga(id))!, true);
+}
+// eliminare del tutto un ordine: solo il titolare. Se la struttura lo aspettava ancora, riceve l'avviso.
+async function admElimina(id: number, uid: string, coda: Avviso[]) {
+  if (uid !== await titolare()) throw new Err('Solo il titolare può eliminare un ordine.', 403);
+  const r = await riga(id); if (!r) throw new Err('Ordine non trovato', 404);
+  const d = toArray(r, true);
+  must(await sb.from('ord_ordini').delete().eq('id', id));
+  if (!['annullato', 'nondisp'].includes(d.stato) && d.data >= oggi() && d.strutturaId !== 'occ')
+    coda.push({ per: 'dir', sid: d.strutturaId ?? '', nome: d.struttura ?? '', testo: 'Ordine eliminato da Boffa Eventi', data: d.data ?? '' });
+  return { eliminato: id };
 }
 // ---------- accessi delle strutture (email e password) ----------
 async function accessi(ruoli: string[] = ['struttura']) {
@@ -630,6 +640,7 @@ Deno.serve(async (req) => {
       else if (cosa === 'strutture') out = await admStrutture(body, uid, app);
       else if (cosa === 'export') out = await admExport(url.searchParams.get('formato'), app);
       else if (cosa === 'ordini' && !id) out = await admCreate(body, coda);
+      else if (cosa === 'ordini' && id && body.elimina === true) out = await admElimina(id, uid, coda);
       else if (cosa === 'ordini' && id) out = await admUpdate(id, body, coda);
       else throw new Err('Non trovato', 404);
     }

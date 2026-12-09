@@ -409,7 +409,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=f04f8ec1a3']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=832021a953']);
  // tornando sulla pagina dopo un po', i dati si aggiornano da soli
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-(load.t||0)>30000&&!root.querySelector('.bop-sheet-bg'))load().then(n=>{if(n){cornice();render()}}).catch(()=>{})})}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

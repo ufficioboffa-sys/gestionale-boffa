@@ -1479,7 +1479,18 @@
 		var more = h('div', { class: 'bop-actions', style: 'margin-top:8px' });
 		add(more, h('button', { class: 'btn quiet', onclick: function () { closeSheet(); openWiz(null, { copia: o }); } }, ico('copy'), 'Duplica su un altro giorno'));
 		add(more, h('button', { class: 'btn quiet', onclick: function () { closeSheet(); openWiz(o); } }, ico('edit'), 'Modifica turni'));
+		if (S.data.titolare) add(more, h('button', { class: 'btn quiet', onclick: function () { sh.confirm = 'elimina'; renderSheet(); } }, ico('trash'), 'Elimina ordine'));
 		add(wrap, more);
+		if (sh.confirm === 'elimina') add(wrap, h('div', { class: 'bop-confirm' },
+			h('p', { text: 'L\'ordine verrà cancellato del tutto, con turni e lista nominativi, e non si potrà recuperare.' + (attivo(o) && o.data >= today() && o.strutturaId !== 'occ' ? ' ' + o.struttura + ' riceverà un avviso.' : '') }),
+			h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) {
+				var btn = e.currentTarget; btn.disabled = true;
+				api('/admin/ordini/' + o.id, { elimina: true }).then(function () {
+					S.data.ordini = S.data.ordini.filter(function (x) { return x.id !== o.id; }); S.lastJ = '';
+					try { localStorage.setItem(CKEY, JSON.stringify(S.data)); } catch (x) {}
+					closeSheet(); render(); toast('Ordine eliminato');
+				}).catch(function (er) { btn.disabled = false; toast(er.message, true); });
+			} }, 'Sì, elimina'), h('button', { class: 'btn sm ghost', onclick: function () { sh.confirm = null; renderSheet(); } }, 'Annulla'))));
 		add(wrap, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:14px;text-align:center', text: (o.daAgenzia ? 'Inserito da Boffa Eventi' : 'Inviato dal direttore') + ' · ' + new Date(o.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }));
 		return wrap;
 	}
