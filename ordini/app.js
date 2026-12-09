@@ -274,7 +274,7 @@
 		var n = [['regia', 'Ordini', 'list'], ['cal', 'Calendario', 'cal'], ['riepilogo', 'Riepilogo', 'chart'], ['strutture', 'Strutture', 'build']];
 		return isAdm() ? n : n.slice(0, 2);
 	}
-	var SOLO_ADM = ['riepilogo', 'strutture', 'persone'];
+	var SOLO_ADM = ['riepilogo', 'strutture', 'persone', 'tabella'];
 
 	/* sezioni del gestionale: si aggiungono qui */
 	var MODULI = [
@@ -350,7 +350,7 @@
 			add(main, h('nav', { class: 'bop-tabs' }, NAV.map(function (n) { return h('button', { class: S.view === n[0] ? 'on' : '', onclick: function () { go(n[0]); } }, n[1]); }),
 				C.full ? h('a', { href: C.full, target: '_blank', rel: 'noopener', class: '', style: 'margin-left:auto;padding:12px 4px;font:500 11px/1 var(--text);letter-spacing:.24em;text-transform:uppercase;color:var(--soft);text-decoration:none;white-space:nowrap' }, 'Schermo intero ↗') : null));
 		}
-		var v = { home: vHome, cal: vCal, ordini: vOrdini, riepilogo: vRiepilogo, regia: vRegia, strutture: vStrutture, persone: vPersone }[S.view] || (OWNER ? vRegia : vHome);
+		var v = { home: vHome, cal: vCal, ordini: vOrdini, riepilogo: vRiepilogo, regia: vRegia, strutture: vStrutture, persone: vPersone, tabella: vTabella }[S.view] || (OWNER ? vRegia : vHome);
 		add(main, v());
 		if (S.anim !== false) { main.classList.add('enter'); contaSu(main); }
 		S.anim = false;
@@ -508,7 +508,7 @@
 		el.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') vai(i + 1); else if (e.key === 'ArrowLeft') vai(i - 1); else if (e.key === 'Escape') fine(); });
 		document.body.appendChild(el); document.documentElement.style.overflow = 'hidden'; upd(); next.focus();
 	}
-	function navBtn(n) { return h('button', { class: S.view === n[0] ? 'on' : '', onclick: function () { go(n[0]); } }, ico(n[2]), n[1]); }
+	function navBtn(n) { return h('button', { class: S.view === n[0] || (n[0] === 'riepilogo' && S.view === 'tabella') ? 'on' : '', onclick: function () { go(n[0]); } }, ico(n[2]), n[1]); }
 
 	function head(label, title, right) {
 		return h('div', { class: 'bop-head', style: right ? 'display:flex;justify-content:space-between;align-items:flex-end;gap:12px' : null },
@@ -748,7 +748,7 @@
 		var tot = { ord: L.length, turni: 0, pers: 0, pres: 0, ore: 0, oreR: 0, chiusi: 0 };
 		L.forEach(function (o) { tot.turni += o.turni.length; tot.pers += o.unita; tot.ore += oreOrdine(o); if (o.chiusura) { tot.chiusi++; tot.pres += presenti(o); tot.oreR += oreReali(o); } });
 		var wrap = h('div');
-		add(wrap, head(OWNER ? 'Tutte le strutture' : S.data.struttura.nome, 'Riepilogo'));
+		add(wrap, head(OWNER ? 'Tutte le strutture' : S.data.struttura.nome, 'Riepilogo', OWNER && isAdm() ? h('button', { class: 'btn sm quiet', onclick: function () { go('tabella'); } }, ico('grid'), 'Tabella') : null));
 		add(wrap, monthNav());
 		if (OWNER && strs.length > 1) {
 			add(wrap, h('div', { class: 'bop-chips wrap' }, h('button', { class: 'bop-chip' + (!S.rStr ? ' on' : ''), onclick: function () { S.rStr = ''; render(); } }, 'Tutte'),
@@ -1188,6 +1188,108 @@
 	document.addEventListener('visibilitychange', function () { if (document.hidden) copri(); else scopri(); });
 	window.addEventListener('pagehide', copri);
 	window.addEventListener('pageshow', function (e) { if (e.persisted) scopri(); });
+
+	/* ---------- tabella: tutti i turni come un database, con filtri ---------- */
+
+	var TB_COL = [['data', 'Data'], ['str', 'Struttura'], ['ev', 'Evento'], ['t', 'Turno'], ['ora', 'Orario'], ['u', 'Unità'], ['ruoli', 'Ruoli'], ['nom', 'Nomi'], ['stato', 'Stato']];
+	function righeTabella() {
+		var R = [];
+		S.data.ordini.forEach(function (o) {
+			(o.turni || []).forEach(function (t, i) {
+				var nn = nomi(o, i).filter(function (x) { return x; });
+				R.push({ o: o, i: i, data: o.data, str: o.struttura, sid: o.strutturaId, ev: o.evento || '', t: i + 1,
+					ora: t.pasto ? t.pasto + ' ' + t.inizio : (t.inizio || '') + (t.fine ? '–' + t.fine : ''), ini: t.inizio || '',
+					u: +t.unita || 0, ruoli: o.modulo === 'ruoli' ? Object.keys(t.ruoli || {}).map(function (r) { return t.ruoli[r] + ' ' + r; }).join(', ') : '',
+					nom: nn.length, nomi: nn, stato: o.stato === 'pronto' ? 'confermato' : o.stato });
+			});
+		});
+		return R;
+	}
+	function vTabella() {
+		var wrap = h('div'), t = today();
+		var F = S.tf || (S.tf = { per: t.slice(0, 7), str: '', stato: 'validi', ev: '', q: '', sort: 'data', dir: 1 });
+		add(wrap, head('Staffing · tutti i turni', 'Tabella', h('button', { class: 'btn sm quiet', onclick: function () { go('riepilogo'); } }, ico('back'), 'Riepilogo')));
+		var ALL = righeTabella();
+		var mesi = {}, anni = {}, strs = {}, evs = {};
+		ALL.forEach(function (r) { mesi[r.data.slice(0, 7)] = 1; anni[r.data.slice(0, 4)] = 1; strs[r.sid === 'occ' ? 'occ' : r.sid] = r.sid === 'occ' ? 'Personalizzati' : r.str; if (r.ev) evs[r.ev.replace(/^Altro.*/, 'Altro')] = 1; });
+		mesi[t.slice(0, 7)] = 1;
+		function sel(lab, key, opts) {
+			return h('label', { class: 'tb-f' }, h('span', { class: 't-label', text: lab }), h('select', { class: 'inp', onchange: function (e) { F[key] = e.target.value; render(); } },
+				opts.map(function (o) { return h('option', { value: o[0], selected: F[key] === o[0], text: o[1] }); })));
+		}
+		var oggiStr = h('label', { class: 'tb-f' }, h('span', { class: 't-label', text: 'Cerca' }),
+			h('input', { class: 'inp', type: 'search', placeholder: 'Nome, struttura, note…', value: F.q, autocomplete: 'off', oninput: function (e) { F.q = e.target.value; disegna(); } }));
+		add(wrap, h('div', { class: 'tb-filtri' },
+			sel('Periodo', 'per', [['futuri', 'Da oggi in poi']].concat(Object.keys(mesi).sort().reverse().map(function (m) { return [m, monthLabel(m)]; }),
+				Object.keys(anni).sort().reverse().map(function (a) { return [a, 'Anno ' + a]; }), [['tutto', 'Tutto']])),
+			sel('Struttura', 'str', [['', 'Tutte']].concat(Object.keys(strs).sort(function (a, b) { return strs[a].localeCompare(strs[b]); }).map(function (k) { return [k, strs[k]]; }))),
+			sel('Stato', 'stato', [['validi', 'Attivi'], ['', 'Tutti'], ['inviato', 'Da confermare'], ['confermato', 'Confermati'], ['nondisp', 'Negati'], ['annullato', 'Annullati'], ['senzalista', 'Lista incompleta']]),
+			sel('Evento', 'ev', [['', 'Tutti']].concat(Object.keys(evs).sort().map(function (e) { return [e, e]; }))),
+			oggiStr));
+		var kp = h('div', { class: 'bop-kpis k4', style: 'margin:0 0 18px' });
+		add(wrap, kp);
+		var box = h('div', { class: 'tb-wrap' });
+		add(wrap, box);
+		var xl = h('button', { class: 'btn sm quiet', onclick: function () { excelTabella(); } }, ico('copy'), 'Excel');
+		add(wrap, h('div', { class: 'tb-foot' }, h('span', { class: 'dim', id: 'tb-n' }), xl));
+		function filtra() {
+			var q = (F.q || '').trim().toLowerCase();
+			return ALL.filter(function (r) {
+				if (F.per === 'futuri') { if (r.data < t) return false; }
+				else if (F.per !== 'tutto' && r.data.slice(0, F.per.length) !== F.per) return false;
+				if (F.str && (F.str === 'occ' ? r.sid !== 'occ' : r.sid !== F.str)) return false;
+				if (F.stato === 'validi' && (r.stato === 'annullato' || r.stato === 'nondisp')) return false;
+				if (F.stato === 'senzalista' && (r.stato !== 'confermato' || r.nom >= r.u)) return false;
+				if (F.stato && ['validi', 'senzalista'].indexOf(F.stato) < 0 && r.stato !== F.stato) return false;
+				if (F.ev && r.ev.replace(/^Altro.*/, 'Altro') !== F.ev) return false;
+				if (q && (r.str + ' ' + r.ev + ' ' + (r.o.note || '') + ' ' + (r.o.interna || '') + ' ' + r.ruoli + ' ' + r.nomi.join(' ')).toLowerCase().indexOf(q) < 0) return false;
+				return true;
+			}).sort(function (a, b) {
+				var k = F.sort, x = a[k], y = b[k];
+				var c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+				if (!c) c = a.data < b.data ? -1 : a.data > b.data ? 1 : a.ini < b.ini ? -1 : a.ini > b.ini ? 1 : a.str.localeCompare(b.str) || a.t - b.t;
+				return c * F.dir;
+			});
+		}
+		function disegna() {
+			var L = filtra(); S.tbRighe = L;
+			var u = 0, n = 0, ord = {}, gg = {};
+			L.forEach(function (r) { u += r.u; n += r.nom; ord[r.o.id] = 1; gg[r.data] = 1; });
+			kp.innerHTML = '';
+			add(kp, [kpi('Turni', L.length, plur(Object.keys(ord).length, 'ordine', 'ordini')), kpi('Unità', u, 'ordinate'), kpi('Nomi', n, u ? Math.round(n / u * 100) + '% delle unità' : 'in lista'), kpi('Giorni', Object.keys(gg).length, 'con servizio')]);
+			box.innerHTML = '';
+			if (!L.length) { add(box, empty('Nessun turno', 'Cambiate i filtri per vedere altri turni.')); document.getElementById('tb-n') && (document.getElementById('tb-n').textContent = ''); return; }
+			var th = TB_COL.map(function (c) {
+				return h('th', { class: (F.sort === c[0] ? 'on' : '') + (c[0] === 'u' || c[0] === 'nom' || c[0] === 't' ? ' n' : ''), onclick: function () { if (F.sort === c[0]) F.dir = -F.dir; else { F.sort = c[0]; F.dir = 1; } disegna(); } },
+					c[1], F.sort === c[0] ? h('i', { text: F.dir > 0 ? ' ↑' : ' ↓' }) : null);
+			});
+			var rows = L.slice(0, 1500).map(function (r) {
+				var d = dt(r.data);
+				return h('tr', { class: r.stato === 'annullato' || r.stato === 'nondisp' ? 'off' : '', onclick: function () { if (find(r.o.id)) openOrdine(r.o.id); } },
+					h('td', { class: 'd' }, h('b', { text: d.getDate() + ' ' + MM[d.getMonth()].slice(0, 3) }), h('small', { text: GS[d.getDay()] + ' ' + d.getFullYear() })),
+					h('td', { class: 's', text: r.str }), h('td', { text: r.ev || '–' }), h('td', { class: 'n', text: r.t }), h('td', { class: 'o', text: r.ora + (r.o.turni.length > 1 ? ' · turno ' + r.t : '') }),
+					h('td', { class: 'n', text: r.u }), h('td', { class: 'r', text: r.ruoli || '–' }),
+					h('td', { class: 'n' + (r.stato === 'confermato' && r.nom < r.u ? ' warn' : '') }, r.nom + '/' + r.u),
+					h('td', null, h('span', { class: 'badge s-' + r.stato, text: STATI[r.stato] || r.stato })));
+			});
+			add(box, h('div', { class: 'bop-scroll tb-scroll' }, h('table', { class: 'bop-table tb-db' }, h('thead', null, h('tr', null, th)), h('tbody', null, rows),
+				h('tfoot', null, h('tr', null, h('td', { text: 'Totale' }), h('td', { text: plur(Object.keys(ord).length, 'ordine', 'ordini') }), h('td'), h('td', { class: 'n', text: L.length }), h('td'), h('td', { class: 'n', text: u }), h('td'), h('td', { class: 'n', text: n + '/' + u }), h('td'))))));
+			var tn = document.getElementById('tb-n'); if (tn) tn.textContent = L.length > 1500 ? 'Mostrati i primi 1500 turni: l\'Excel li contiene tutti.' : plur(L.length, 'turno', 'turni') + ' · tocca una riga per aprire l\'ordine';
+		}
+		setTimeout(disegna, 0); disegna();
+		return wrap;
+	}
+	function excelTabella() {
+		var L = S.tbRighe || []; if (!L.length) { toast('Nessun turno da esportare', true); return; }
+		var q = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+		var righe = [['Data', 'Struttura', 'Evento', 'Turno', 'Orario', 'Unità', 'Ruoli', 'Nomi in lista', 'Nominativi', 'Stato', 'Note', 'Nota interna']].concat(L.map(function (r) {
+			return [r.data, r.str, r.ev, r.t, r.ora, r.u, r.ruoli, r.nom, r.nomi.join(', '), STATI[r.stato] || r.stato, r.o.note || '', r.o.interna || ''];
+		}));
+		var csv = '﻿' + righe.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
+		var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'turni-' + (S.tf ? S.tf.per : 'tutti') + '.csv' });
+		document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+		toast('File pronto: si apre con Excel');
+	}
 
 	/* ---------- persone: chi lavora con noi, conta dei turni dalle liste nominativi ---------- */
 
