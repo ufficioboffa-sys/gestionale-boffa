@@ -239,12 +239,22 @@ async function dirUpdate(s: S, id: number, inp: D, coda: Avviso[]) {
 }
 
 const linkOf = (s: S, app: string) => app + '/s/' + s.token;
-async function admGet(uid: string, app: string) {
-  const strs = Object.values(await strutture()).map(s => ({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, sospesa: s.sospesa, visto: s.visto, link: linkOf(s, app) }));
+async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const list = (await query(null, 400)).map(r => toArray(r, true));
-  const acc = await accessi();
-  strs.forEach((s: D) => { s.accessi = acc.filter(a => a.struttura_id === s.id).map(({ struttura_id: _x, ...a }) => a); });
-  return { strutture: strs, ordini: list, email: '', oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0), linkAttivi: await linkAttivi() };
+  const io = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null;
+  const base = { ruolo, utente: io?.nome || '', ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0) };
+  if (ruolo !== 'amministratore') return { ...base, strutture: Object.values(await strutture()).map(s => ({ ...publicStruttura(s), sospesa: s.sospesa })) };
+  const strs = Object.values(await strutture()).map(s => ({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, sospesa: s.sospesa, visto: s.visto, link: linkOf(s, app) }));
+  const tutti = await accessi(['struttura', 'amministratore', 'ordini']);
+  const inv = await invitiAperti();
+  strs.forEach((s: D) => {
+    s.accessi = tutti.filter(a => a.ruolo === 'struttura' && a.struttura_id === s.id).map(({ struttura_id: _x, ...a }) => a);
+    s.inviti = inv.filter(i => i.struttura_id === s.id).map(i => ({ id: i.id, scade: i.scade_il }));
+  });
+  const tit = await titolare();
+  const team = tutti.filter(a => a.ruolo !== 'struttura').map(({ struttura_id: _x, ...a }) => ({ ...a, tu: a.user_id === uid, titolare: a.user_id === tit }));
+  const teamInviti = inv.filter(i => i.ruolo !== 'struttura').map(i => ({ id: i.id, nome: i.nome, ruolo: i.ruolo, scade: i.scade_il }));
+  return { ...base, strutture: strs, email: '', linkAttivi: await linkAttivi(), team, teamInviti };
 }
 const occ = (inp: D): S => ({ id: 'occ', nome: txt(inp.nomeEvento, 80), luogo: txt(inp.luogo, 120), tipo: 'ristorante', modulo: 'unita', token: '', sospesa: false, visto: 0 });
 async function admCreate(inp: D, coda: Avviso[]) {
@@ -274,6 +284,7 @@ async function admUpdate(id: number, inp: D, coda: Avviso[]) {
   if (Array.isArray(inp.nominativi)) {
     nom = inp.nominativi.slice(0, MAX_TURNI).map((l: unknown) => { const righe = (Array.isArray(l) ? l : []).slice(0, 80).map((n: unknown) => txt(n, 80)); while (righe.length && righe[righe.length - 1] === '') righe.pop(); return righe; });
     extra.nominativi = nom;
+    await registraNomi(nom);
   }
   if (Array.isArray(inp.ruoli_righe)) { rr = inp.ruoli_righe.slice(0, MAX_TURNI).map((l: unknown) => (Array.isArray(l) ? l : []).slice(0, 80).map((x: unknown) => txt(x, 40))); extra.ruoli_righe = rr; }
   if (inp.invia_squadra) {
@@ -300,8 +311,8 @@ async function admUpdate(id: number, inp: D, coda: Avviso[]) {
   return toArray((await riga(id))!, true);
 }
 // ---------- accessi delle strutture (email e password) ----------
-async function accessi() {
-  const pr = must(await sb.from('profili').select('user_id,nome,attivo,struttura_id,creato_il').eq('ruolo', 'struttura').order('creato_il')) as D[];
+async function accessi(ruoli: string[] = ['struttura']) {
+  const pr = must(await sb.from('profili').select('user_id,nome,ruolo,attivo,struttura_id,creato_il').in('ruolo', ruoli).order('creato_il')) as D[];
   if (!pr.length) return [];
   const mail: Record<string, D> = {};
   for (let page = 1; page < 20; page++) {
@@ -310,7 +321,7 @@ async function accessi() {
     data.users.forEach(u => mail[u.id] = u);
     if (data.users.length < 200) break;
   }
-  return pr.filter(p => mail[p.user_id]).map(p => ({ user_id: p.user_id, nome: p.nome || '', attivo: !!p.attivo, struttura_id: p.struttura_id,
+  return pr.filter(p => mail[p.user_id]).map(p => ({ user_id: p.user_id, nome: p.nome || '', ruolo: p.ruolo, attivo: !!p.attivo, struttura_id: p.struttura_id,
     email: mail[p.user_id].email || '', ultimo: mail[p.user_id].last_sign_in_at || null }));
 }
 const pwOk = (pw: unknown) => { const p = String(pw ?? ''); if (p.length < 8) throw new Err('La password deve avere almeno 8 caratteri.'); return p; };
@@ -346,6 +357,7 @@ async function admAccessi(inp: D, all: Record<string, S>) {
 async function admStrutture(inp: D, uid: string, app: string) {
   const all = await strutture(); const az = inp.azione ?? '';
   if (/^(accesso_|link_attivi$)/.test(az)) { await admAccessi(inp, all); return admGet(uid, app); }
+  if (/^(invito_|team_)/.test(az)) { const invito = await admTeam(inp, all, uid, app); return { ...(await admGet(uid, app)), invito }; }
   if (az === 'aggiungi') {
     const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivete il nome della struttura.');
     must(await sb.from('ord_strutture').insert({ id: nuovoIdStruttura(), nome, tipo: inp.tipo === 'ristorante' ? 'ristorante' : 'banqueting', modulo: inp.modulo === 'ruoli' ? 'ruoli' : 'unita', token: nuovoToken(), ordine: Object.keys(all).length + 1 }));
@@ -368,12 +380,146 @@ async function admStrutture(inp: D, uid: string, app: string) {
   return admGet(uid, app);
 }
 
+
+// ---------- inviti: chi riceve il link sceglie da solo email e password ----------
+const GIORNI_INVITO = 14;
+async function sha(t: string) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); }
+async function invitiAperti() {
+  return must(await sb.from('ord_inviti').select('id,ruolo,struttura_id,nome,scade_il').is('usato_il', null).gt('scade_il', new Date().toISOString()).order('creato_il')) as D[];
+}
+// il titolare è il primo amministratore creato: nessun altro può toglierlo o cambiarlo
+async function titolare() {
+  const r = must(await sb.from('profili').select('user_id').eq('ruolo', 'amministratore').order('creato_il').limit(1)) as D[];
+  return r[0]?.user_id || '';
+}
+async function amministratoriOccupati() {
+  const a = (must(await sb.from('profili').select('user_id').eq('ruolo', 'amministratore').eq('attivo', true)) as D[]).length;
+  const i = (await invitiAperti()).filter(x => x.ruolo === 'amministratore').length;
+  return a + i;
+}
+async function nuovoInvito(ruolo: string, app: string, struttura_id: string | null, nome: string) {
+  const t = casuale(32);
+  const scade = new Date(Date.now() + GIORNI_INVITO * 864e5).toISOString();
+  const r = must(await sb.from('ord_inviti').insert({ token_hash: await sha(t), ruolo, struttura_id, nome, scade_il: scade }).select('id').single()) as D;
+  return { id: r.id, link: (app || await appUrl()) + '/?invito=' + t, ruolo, struttura_id, nome, scade };
+}
+async function admTeam(inp: D, all: Record<string, S>, uid: string, app: string) {
+  const az = inp.azione;
+  if (az === 'invito_struttura') {
+    const sid = String(inp.id ?? ''); if (!all[sid]) throw new Err('Struttura non trovata', 404);
+    return nuovoInvito('struttura', app, sid, txt(inp.nome, 80));
+  }
+  if (az === 'team_invito') {
+    const ruolo = inp.ruolo === 'amministratore' ? 'amministratore' : 'ordini';
+    const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivete il nome.');
+    if (ruolo === 'amministratore' && await amministratoriOccupati() >= 2) throw new Err('Ci sono già due amministratori: è il massimo.');
+    return nuovoInvito(ruolo, app, null, nome);
+  }
+  if (az === 'invito_annulla') { must(await sb.from('ord_inviti').delete().eq('id', Number(inp.invito_id) || 0).is('usato_il', null)); return null; }
+  const userId = String(inp.user_id ?? '');
+  const p = must(await sb.from('profili').select('ruolo').eq('user_id', userId).maybeSingle()) as D | null;
+  if (!p || !['amministratore', 'ordini'].includes(p.ruolo)) throw new Err('Accesso non trovato', 404);
+  if (userId === uid) throw new Err('Il tuo accesso non si cambia da qui.');
+  if (userId === await titolare()) throw new Err('L\'accesso del titolare non si cambia.');
+  if (az === 'team_ruolo') {
+    const ruolo = inp.ruolo === 'amministratore' ? 'amministratore' : 'ordini';
+    if (ruolo === 'amministratore' && p.ruolo !== 'amministratore' && await amministratoriOccupati() >= 2) throw new Err('Ci sono già due amministratori: è il massimo.');
+    must(await sb.from('profili').update({ ruolo }).eq('user_id', userId));
+  } else if (az === 'team_rimuovi') {
+    const { error } = await sb.auth.admin.deleteUser(userId); if (error) throw new Error(error.message);
+    await sb.from('profili').delete().eq('user_id', userId);
+  } else throw new Err('Azione non valida');
+  return null;
+}
+async function invitoDa(t: string) {
+  if (!/^[A-Za-z0-9]{32}$/.test(t)) throw new Err('Questo link non è valido.', 404);
+  const i = must(await sb.from('ord_inviti').select('*').eq('token_hash', await sha(t)).maybeSingle()) as D | null;
+  if (!i) throw new Err('Questo link non è valido.', 404);
+  if (i.usato_il) throw new Err('Questo link è già stato usato: entra con la tua email e password.', 410);
+  if (new Date(i.scade_il).getTime() < Date.now()) throw new Err('Questo link è scaduto: chiedine uno nuovo a Boffa Eventi.', 410);
+  return i;
+}
+async function invitoInfo(t: string) {
+  const i = await invitoDa(t);
+  const all = await strutture();
+  return { ruolo: i.ruolo, nome: i.nome || '', struttura: i.struttura_id && all[i.struttura_id] ? all[i.struttura_id].nome : '' };
+}
+async function invitoUsa(inp: D) {
+  const i = await invitoDa(String(inp.t || ''));
+  const email = txt(inp.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Err('Scrivete un indirizzo email valido.');
+  const password = pwOk(inp.password);
+  const all = await strutture();
+  if (i.ruolo === 'struttura' && (!i.struttura_id || !all[i.struttura_id])) throw new Err('Questa struttura non c\'è più.', 410);
+  if (i.ruolo === 'amministratore' && (must(await sb.from('profili').select('user_id').eq('ruolo', 'amministratore').eq('attivo', true)) as D[]).length >= 2) throw new Err('Ci sono già due amministratori.', 409);
+  // il link vale una volta sola: si segna come usato prima di creare l'accesso
+  const seg = must(await sb.from('ord_inviti').update({ usato_il: new Date().toISOString() }).eq('id', i.id).is('usato_il', null).select('id')) as D[];
+  if (!seg.length) throw new Err('Questo link è già stato usato.', 410);
+  const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) {
+    await sb.from('ord_inviti').update({ usato_il: null }).eq('id', i.id);
+    throw new Err(/already|registered|exists/i.test(error.message) ? 'Questa email ha già un accesso al gestionale: usane un\'altra o entra con la tua password.' : 'Accesso non creato: ' + error.message);
+  }
+  const nome = i.nome || (i.struttura_id ? all[i.struttura_id].nome : '') || email;
+  const r = await sb.from('profili').insert({ user_id: data.user!.id, nome, ruolo: i.ruolo, struttura_id: i.ruolo === 'struttura' ? i.struttura_id : null, attivo: true });
+  if (r.error) { await sb.auth.admin.deleteUser(data.user!.id); await sb.from('ord_inviti').update({ usato_il: null }).eq('id', i.id); throw new Error(r.error.message); }
+  await sb.from('ord_inviti').update({ user_id: data.user!.id }).eq('id', i.id);
+  if (i.ruolo === 'struttura') {
+    const coda: Avviso[] = [{ per: 'adm', sid: i.struttura_id, nome: all[i.struttura_id].nome, testo: 'Accesso creato da ' + email, data: '' }];
+    const p = inviaPush(coda); const er = (globalThis as any).EdgeRuntime; if (er?.waitUntil) er.waitUntil(p); else await p;
+  }
+  return { ok: true, ruolo: i.ruolo };
+}
+
+// ---------- persone: chi lavora con noi, dalle liste nominativi ----------
+const chiave = (n: unknown) => String(n ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+const bello = (n: string) => (n === n.toLowerCase() || n === n.toUpperCase()) ? n.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase()) : n;
+async function registraNomi(liste: unknown) {
+  const righe: D = {};
+  for (const l of (Array.isArray(liste) ? liste : [])) for (const n of (Array.isArray(l) ? l : [])) {
+    const nome = String(n ?? '').replace(/\s+/g, ' ').trim(); const k = chiave(nome);
+    if (k.length >= 2 && !righe[k]) righe[k] = { chiave: k, nome: bello(nome) };
+  }
+  const v = Object.values(righe); if (!v.length) return;
+  for (let i = 0; i < v.length; i += 500) must(await sb.from('persone').upsert(v.slice(i, i + 500), { onConflict: 'chiave', ignoreDuplicates: true }));
+}
+async function admPersone() {
+  const rows: D[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const r = must(await sb.from('ord_ordini').select('id,data,d,nominativi').order('data').range(from, from + 999)) as D[];
+    rows.push(...r); if (r.length < 1000) break;
+  }
+  const tutte: unknown[] = []; const pres: D[] = [];
+  for (const r of rows) {
+    const n = Array.isArray(r.nominativi) ? r.nominativi : []; if (!n.length) continue;
+    tutte.push(...n);
+    const d = r.d || {}; if (d.stato === 'annullato') continue;
+    const turni = Array.isArray(d.turni) ? d.turni : [];
+    n.forEach((lista: unknown, i: number) => {
+      const visti: D = {};
+      for (const nome of (Array.isArray(lista) ? lista : [])) {
+        const k = chiave(nome); if (k.length < 2 || visti[k]) continue; visti[k] = 1;
+        const t = turni[i] || {};
+        pres.push({ k, o: Number(r.id), d: String(r.data), s: d.strutturaId || '', sn: d.struttura || '', t: i + 1, f: (t.inizio || '') + '–' + (t.fine || '') });
+      }
+    });
+  }
+  await registraNomi(tutte);
+  const per: D[] = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const r = must(await sb.from('persone').select('id,nome,chiave,creato_il').order('nome').range(from, from + 999)) as D[];
+    per.push(...r); if (r.length < 1000) break;
+  }
+  return { persone: per.map(p => ({ k: p.chiave, id: p.id, nome: p.nome, creato: p.creato_il })), presenze: pres };
+}
+
 // ---------- copia dei dati ----------
 async function exportDati(app: string) {
   const rows = must(await sb.from('ord_ordini').select('*').order('id')) as D[];
   const strs = Object.values(await strutture());
   const ms = (v: unknown) => v ? new Date(Number(v)).toISOString() : null;
-  const T: D = { strutture: [], ordini: [], turni: [], turni_ruoli: [], nominativi: [], eventi: [] };
+  const T: D = { strutture: [], ordini: [], turni: [], turni_ruoli: [], nominativi: [], eventi: [], persone: [] };
+  const pers = must(await sb.from('persone').select('id,nome,chiave,creato_il').order('nome').limit(50000)) as D[];
+  const pid: D = {}; pers.forEach(p => { pid[p.chiave] = p.id; T.persone.push({ id: p.id, nome: p.nome, chiave: p.chiave, creato_il: p.creato_il }); });
   for (const s of strs) T.strutture.push({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, link: linkOf(s, app), sospesa: !!s.sospesa });
   const grezzo: D[] = [];
   for (const r of rows) {
@@ -386,7 +532,7 @@ async function exportDati(app: string) {
       for (const [k, q] of Object.entries(t.ruoli || {})) T.turni_ruoli.push({ ordine_id: oid, turno_n: i + 1, ruolo: k, quantita: +(q as number) });
     });
     const rr = Array.isArray(d.ruoliRighe) ? d.ruoliRighe : [];
-    (d.nominativi || []).forEach((l: string[], i: number) => (l || []).forEach((nome, j) => { if (nome !== '') T.nominativi.push({ ordine_id: oid, turno_n: i + 1, posizione: j + 1, nome, ruolo: rr[i]?.[j] ?? '', inviato: !!d.squadraInviata }); }));
+    (d.nominativi || []).forEach((l: string[], i: number) => (l || []).forEach((nome, j) => { if (nome !== '') T.nominativi.push({ ordine_id: oid, turno_n: i + 1, posizione: j + 1, nome, persona_id: pid[chiave(nome)] ?? null, ruolo: rr[i]?.[j] ?? '', inviato: !!d.squadraInviata }); }));
     for (const e of d.eventi || []) T.eventi.push({ ordine_id: oid, quando: ms(e.ts), per: e.per ?? '', tipo: e.tipo ?? '', testo: e.testo ?? '' });
   }
   const conteggi: D = {}; for (const k in T) conteggi[k] = T[k].length;
@@ -412,13 +558,14 @@ async function admExport(formato: string | null, app: string) {
 }
 
 // ---------- accesso del titolare ----------
-async function amministratore(req: Request) {
+// amministratore (titolare o secondo amministratore) oppure ordini (solo dashboard ordini)
+async function utente(req: Request): Promise<{ uid: string; ruolo: string } | null> {
   const h = req.headers.get('authorization') || ''; const t = h.replace(/^Bearer\s+/i, '');
   if (!t) return null;
   const { data, error } = await sb.auth.getUser(t);
   if (error || !data?.user) return null;
   const p = must(await sb.from('profili').select('ruolo,attivo').eq('user_id', data.user.id).maybeSingle()) as D | null;
-  return p && p.attivo && p.ruolo === 'amministratore' ? data.user.id : null;
+  return p && p.attivo && ['amministratore', 'ordini'].includes(p.ruolo) ? { uid: data.user.id, ruolo: p.ruolo } : null;
 }
 // struttura che entra con la sua email e password (profilo con ruolo struttura, attivo, struttura non sospesa)
 async function strutturaDaAccesso(req: Request): Promise<S | null> {
@@ -445,7 +592,8 @@ Deno.serve(async (req) => {
   try {
     const body: D = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     let out: unknown;
-    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export)(?:\/(\d+))?)?\/?$/);
+    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export|persone)(?:\/(\d+))?)?\/?$/);
+    if (path === '/invito') return json(req.method === 'POST' ? await invitoUsa(body) : await invitoInfo(url.searchParams.get('t') || ''));
     if (path === '/manifest') {
       const s = await byToken(url.searchParams.get('k') || ''); const o = /^https:\/\/[a-z0-9.-]+$/i.test(url.searchParams.get('o') || '') ? url.searchParams.get('o')! : await appUrl();
       if (!s) throw new Err('Non trovato', 404);
@@ -469,11 +617,14 @@ Deno.serve(async (req) => {
       else if (cosa === 'ordini' && id) out = await dirUpdate(s, id, body, coda);
       else throw new Err('Non trovato', 404);
     } else {
-      const uid = await amministratore(req);
-      if (!uid) throw new Err('Accesso riservato: entra con il tuo account.', 401);
-      const o = origine(req); if (o && !cosa && req.method === 'GET') await setImp('app_url', o);
+      const u = await utente(req);
+      if (!u) throw new Err('Accesso riservato: entra con il tuo account.', 401);
+      const uid = u.uid;
+      if (u.ruolo !== 'amministratore' && ['strutture', 'export', 'persone'].includes(cosa || '')) throw new Err('Questa sezione è riservata agli amministratori.', 403);
+      const o = origine(req); if (o && !cosa && req.method === 'GET' && u.ruolo === 'amministratore') await setImp('app_url', o);
       const app = o || await appUrl();
-      if (!cosa && req.method === 'GET') out = await admGet(uid, app);
+      if (!cosa && req.method === 'GET') out = await admGet(uid, app, u.ruolo);
+      else if (cosa === 'persone') out = await admPersone();
       else if (cosa === 'visto') { const v = now(); await setImp('visto:' + uid, v); out = { visto: v }; }
       else if (cosa === 'push') out = await salvaAbbonamento('adm', body, app);
       else if (cosa === 'strutture') out = await admStrutture(body, uid, app);

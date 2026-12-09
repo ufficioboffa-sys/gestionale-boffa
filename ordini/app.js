@@ -32,6 +32,9 @@
 		el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
 	}
 	var P = {
+		users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M18 14.5a6.5 6.5 0 013.5 5.5"/>',
+		lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', out: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+		search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', link: '<path d="M10 14a4 4 0 005.66 0l3-3a4 4 0 00-5.66-5.66l-1 1M14 10a4 4 0 00-5.66 0l-3 3a4 4 0 005.66 5.66l1-1"/>',
 		plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
 		back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
 		home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
@@ -263,36 +266,48 @@
 
 	/* ---------- struttura della pagina ---------- */
 
-	var NAV = OWNER
-		? [['regia', 'Ordini', 'list'], ['cal', 'Calendario', 'cal'], ['riepilogo', 'Riepilogo', 'chart'], ['strutture', 'Strutture', 'build']]
-		: [['home', 'Home', 'home'], ['cal', 'Calendario', 'cal'], ['ordini', 'Ordini', 'list'], ['riepilogo', 'Riepilogo', 'chart']];
+	/* ruolo: amministratore (al massimo due) oppure ordini (vede solo ordini e calendario) */
+	function ROLE() { return (S.data && S.data.ruolo) || C.ruolo || 'amministratore'; }
+	function isAdm() { return !OWNER || ROLE() === 'amministratore'; }
+	function navList() {
+		if (!OWNER) return [['home', 'Home', 'home'], ['cal', 'Calendario', 'cal'], ['ordini', 'Ordini', 'list'], ['riepilogo', 'Riepilogo', 'chart']];
+		var n = [['regia', 'Ordini', 'list'], ['cal', 'Calendario', 'cal'], ['riepilogo', 'Riepilogo', 'chart'], ['strutture', 'Strutture', 'build']];
+		return isAdm() ? n : n.slice(0, 2);
+	}
+	var SOLO_ADM = ['riepilogo', 'strutture', 'persone'];
 
-	/* sezioni del gestionale: per ora attivo solo Staffing, le altre si aggiungono qui */
+	/* sezioni del gestionale: si aggiungono qui */
 	var MODULI = [
 		{ id: 'staffing', nome: 'Staffing', sub: 'Ordini delle strutture', ico: 'list', attivo: true },
-		{ id: 'magazzino', nome: 'Magazzino noleggio', sub: 'Attrezzature e movimenti', ico: 'grid', attivo: true, url: '/magazzino/' }
+		{ id: 'persone', nome: 'Persone', sub: 'Chi lavora con noi', ico: 'users', attivo: true, adm: true },
+		{ id: 'magazzino', nome: 'Magazzino noleggio', sub: 'Attrezzature e movimenti', ico: 'grid', attivo: true, adm: true, url: '/magazzino/' }
 	];
-	function modAttivo() { return MODULI[0]; }
+	function moduli() { return MODULI.filter(function (m) { return !m.adm || isAdm(); }); }
+	function modAttivo() { var id = S.view === 'persone' ? 'persone' : 'staffing'; return MODULI.filter(function (m) { return m.id === id; })[0]; }
 	function voceModulo(m, chiudi) {
 		var cur = m === modAttivo();
 		return h('button', { class: 'mod-it' + (cur ? ' on' : '') + (m.attivo ? '' : ' off'), role: 'menuitem', disabled: !m.attivo && !cur,
-			onclick: function () { if (chiudi) chiudi(); if (!cur && m.url) location.href = m.url; else if (!cur) toast(m.nome + ' è in arrivo'); } },
+			onclick: function () { if (chiudi) chiudi(); if (cur) return; if (m.url) { location.href = m.url; return; } if (!m.attivo) { toast(m.nome + ' è in arrivo'); return; } go(m.id === 'persone' ? 'persone' : 'regia'); } },
 			ico(m.ico), h('span', null, h('b', { text: m.nome }), h('small', { text: cur ? 'Aperto ora' : m.sub })), cur ? ico('check') : null);
+	}
+	function voceEsci() {
+		if (!C.esci) return null;
+		return h('button', { class: 'mod-it mod-out', role: 'menuitem', onclick: C.esci }, ico('out'), h('span', null, h('b', { text: 'Esci' }), h('small', { text: (S.data && S.data.utente) || C.utente || '' })));
 	}
 	function menuModuli(btn) {
 		var old = document.querySelector('.bop-mod-menu'); if (old) { old.remove(); return; }
 		var r = btn.getBoundingClientRect();
 		var m = h('div', { class: 'bop-mod-menu', role: 'menu', style: 'top:' + Math.round(r.bottom + 10) + 'px;right:' + Math.max(12, Math.round(window.innerWidth - r.right)) + 'px' },
-			h('div', { class: 'mod-lab', text: 'Gestionale Boffa Eventi' }), MODULI.map(function (x) { return voceModulo(x, chiudi); }));
+			h('div', { class: 'mod-lab', text: 'Gestionale Boffa Eventi' }), moduli().map(function (x) { return voceModulo(x, chiudi); }), voceEsci());
 		function chiudi() { m.remove(); document.removeEventListener('click', fuori, true); }
 		function fuori(e) { if (!m.contains(e.target) && !btn.contains(e.target)) chiudi(); }
 		root.appendChild(m); setTimeout(function () { document.addEventListener('click', fuori, true); }, 0);
 	}
 	function navModuli() {
-		return h('div', { class: 'nav-mod' }, h('div', { class: 'mod-lab', text: 'Gestionale' }), MODULI.map(function (x) { return voceModulo(x); }));
+		return h('div', { class: 'nav-mod' }, h('div', { class: 'mod-lab', text: 'Gestionale' }), moduli().map(function (x) { return voceModulo(x); }), voceEsci());
 	}
 
-	function go(v) { S.view = v; S.confirm = null; S.anim = true; render(); window.scrollTo(0, 0); }
+	function go(v) { if (OWNER && !isAdm() && SOLO_ADM.indexOf(v) >= 0) v = 'regia'; if (v === 'persone') S.persFetch = true; S.view = v; S.confirm = null; S.anim = true; render(); window.scrollTo(0, 0); }
 
 	function scheletro() {
 		if (S.data || root.querySelector('.bop-skel')) return;
@@ -318,6 +333,8 @@
 	function swapKids(el, kids) { el.textContent = ''; add(el, kids); }
 	function render() {
 		if (!S.data) return;
+		var NAV = navList();
+		if (OWNER && !isAdm() && SOLO_ADM.indexOf(S.view) >= 0) S.view = 'regia';
 		var sh = shell();
 		var mm = root.querySelector('.bop-mod-menu'); if (mm) mm.remove();
 		var who = OWNER ? h('button', { class: 'who mod-btn', 'aria-haspopup': 'menu', 'aria-label': 'Cambia sezione', onclick: function (e) { e.stopPropagation(); menuModuli(e.currentTarget); } }, h('b', { text: 'Area riservata' }), h('span', null, modAttivo().nome, ico('next')))
@@ -333,7 +350,7 @@
 			add(main, h('nav', { class: 'bop-tabs' }, NAV.map(function (n) { return h('button', { class: S.view === n[0] ? 'on' : '', onclick: function () { go(n[0]); } }, n[1]); }),
 				C.full ? h('a', { href: C.full, target: '_blank', rel: 'noopener', class: '', style: 'margin-left:auto;padding:12px 4px;font:500 11px/1 var(--text);letter-spacing:.24em;text-transform:uppercase;color:var(--soft);text-decoration:none;white-space:nowrap' }, 'Schermo intero ↗') : null));
 		}
-		var v = { home: vHome, cal: vCal, ordini: vOrdini, riepilogo: vRiepilogo, regia: vRegia, strutture: vStrutture }[S.view] || (OWNER ? vRegia : vHome);
+		var v = { home: vHome, cal: vCal, ordini: vOrdini, riepilogo: vRiepilogo, regia: vRegia, strutture: vStrutture, persone: vPersone }[S.view] || (OWNER ? vRegia : vHome);
 		add(main, v());
 		if (S.anim !== false) { main.classList.add('enter'); contaSu(main); }
 		S.anim = false;
@@ -341,12 +358,13 @@
 		root.replaceChild(main, sh.main); sh.main = main;
 		if (!showTabs) {
 			if (!sh.nav || sh.nav.parentNode !== root) { sh.nav = h('nav', { class: 'bop-nav' }, h('div', { class: 'bop-nav-in' })); main.after(sh.nav); }
+			var meta = Math.ceil(NAV.length / 2);
+			sh.nav.firstChild.className = 'bop-nav-in' + (NAV.length < 4 ? ' n3' : '');
 			swapKids(sh.nav.firstChild, [
 				OWNER ? navModuli() : null,
-				NAV.slice(0, 1).map(navBtn),
-				NAV.slice(1, 2).map(navBtn),
+				NAV.slice(0, meta).map(navBtn),
 				h('button', { class: 'fab', 'aria-label': 'Nuovo ordine', onclick: function () { openWiz(); } }, h('i', null, ico('plus')), 'Nuovo'),
-				NAV.slice(2).map(navBtn)
+				NAV.slice(meta).map(navBtn)
 			]);
 		}
 		renderSheet();
@@ -965,6 +983,7 @@
 				if (!nome.value.trim()) { toast('Scrivete il nome della struttura', true); nome.focus(); return; }
 				strAct({ azione: 'aggiungi', nome: nome.value.trim(), tipo: nf.tipo, modulo: nf.modulo }, e.currentTarget, S.data.linkAttivi ? 'Struttura aggiunta. Copiate il link e mandatelo al direttore.' : 'Struttura aggiunta. Ora create il suo accesso.');
 			} }, ico('plus'), 'Aggiungi struttura')));
+		add(wrap, sezTeam());
 		add(wrap, sec('Link segreti'));
 		add(wrap, h('div', { class: 'bop-hlist bop-notif' + (S.data.linkAttivi ? ' on' : '') },
 			h('div', null, h('b', { text: S.data.linkAttivi ? 'Accesi' : 'Spenti' }), h('span', { text: S.data.linkAttivi ? 'Oltre che con email e password, ogni struttura può entrare anche dal suo link.' : 'Le strutture entrano solo con email e password. I vecchi link non si aprono.' })),
@@ -984,7 +1003,6 @@
 				btnInstalla(function () { render(); })));
 		}
 		add(wrap, h('button', { class: 'gd-again', onclick: guida }, 'Rivedi la guida'));
-		if (OWNER && C.esci) add(wrap, h('button', { class: 'gd-again', onclick: C.esci }, 'Esci dal gestionale'));
 		return wrap;
 	}
 	function esporta(btn, fmt) {
@@ -1083,14 +1101,201 @@
 					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
 			setTimeout(function () { em.focus(); }, 0);
 		} else {
-			add(box, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: s.id, what: 'acc' }; S.cred = null; render(); } }, ico('plus'), acc.length ? 'Aggiungi un altro accesso' : 'Crea l\'accesso con email e password'));
+			var iv = S.invito && S.invito.struttura_id === s.id ? S.invito : null;
+			if (iv) add(box, cardInvito(iv, testoInvitoStr(s, iv.link)));
+			else add(box, h('button', { class: 'acc-add acc-inv', onclick: function (e) { strAct({ azione: 'invito_struttura', id: s.id }, e.currentTarget, 'Link d\'iscrizione pronto: copiatelo e mandatelo'); } }, ico('link'), 'Link d\'iscrizione: scelgono loro email e password'));
+			(s.inviti || []).forEach(function (x) {
+				if (iv && iv.id === x.id) return;
+				add(box, h('div', { class: 'acc-row inv' }, h('div', { class: 'acc-who' }, h('b', { text: 'Link d\'iscrizione in attesa' }), h('span', { text: 'Non ancora usato · vale fino al ' + dayShort(x.scade.slice(0, 10)) })),
+					h('div', { class: 'acc-az' }, h('button', { onclick: function (e) { strAct({ azione: 'invito_annulla', invito_id: x.id }, e.currentTarget, 'Link annullato'); } }, 'Annulla link'))));
+			});
+			add(box, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: s.id, what: 'acc' }; S.cred = null; render(); } }, ico('plus'), acc.length ? 'Oppure create voi un altro accesso' : 'Oppure create voi email e password'));
 		}
 		return box;
 	}
 	function strAct(body, btn, msg, dopo) {
 		if (btn) btn.disabled = true;
-		api('/admin/strutture', body).then(function (d) { S.data = d; S.confirm = null; if (dopo) dopo(); render(); toast(msg); }).catch(function (e) { if (btn) btn.disabled = false; toast(e.message, true); });
+		api('/admin/strutture', body).then(function (d) { var iv = d.invito; delete d.invito; S.data = d; S.confirm = null; S.invito = iv || null; if (dopo) dopo(); render(); toast(msg); }).catch(function (e) { if (btn) btn.disabled = false; toast(e.message, true); });
 	}
+
+	/* ---------- link d'iscrizione e accessi al gestionale (solo amministratori) ---------- */
+
+	function testoInvitoStr(s, link) { return 'Area riservata ' + s.nome + ' · Boffa Eventi\nAprite questo link e scegliete la vostra email e password (vale una volta sola, entro 14 giorni):\n' + link + '\nPoi entrerete sempre da ' + location.host + ' con email e password.'; }
+	function testoInvitoTeam(nome, ruolo, link) { return 'Ciao ' + nome + ', ecco il tuo accesso al gestionale Boffa Eventi (' + (ruolo === 'amministratore' ? 'amministratore' : 'solo ordini') + '):\n' + link + '\nApri il link e scegli la tua email e password. Vale una volta sola, entro 14 giorni.'; }
+	function cardInvito(iv, testo) {
+		return h('div', { class: 'acc-ok' }, h('b', { text: 'Link d\'iscrizione pronto' }), h('div', { class: 'link' }, ico('link'), h('span', { text: iv.link })),
+			h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(testo, 'Messaggio copiato: incollatelo su WhatsApp o in una email'); } }, ico('copy'), 'Copia messaggio'),
+				h('button', { class: 'btn sm quiet', onclick: function () { S.invito = null; render(); } }, 'Fatto')));
+	}
+	var NOMI_RUOLO = { amministratore: 'Amministratore', ordini: 'Solo ordini' };
+	function sezTeam() {
+		var box = h('div'), T = S.data.team || [], I = S.data.teamInviti || [], ck = S.confirm;
+		var adm = T.filter(function (a) { return a.ruolo === 'amministratore' && a.attivo; }).length + I.filter(function (x) { return x.ruolo === 'amministratore'; }).length;
+		add(box, sec('Accessi al gestionale'));
+		add(box, h('p', { class: 'soft acc-info', text: 'Amministratori: vedono e gestiscono tutto, al massimo due. Solo ordini: vedono ordini e calendario, non riepilogo, persone, strutture e magazzino.' }));
+		var card = h('div', { class: 'bop-str team' });
+		T.forEach(function (a) {
+			var mio = ck && ck.id === a.user_id ? ck.what : null;
+			var row = h('div', { class: 'acc-row' + (a.attivo ? '' : ' off') },
+				h('div', { class: 'acc-who' }, h('b', null, (a.nome || a.email) + (a.tu ? ' (tu)' : ''), h('span', { class: 'badge ' + (a.ruolo === 'amministratore' ? 's-confermato' : 's-inviato'), text: NOMI_RUOLO[a.ruolo] || a.ruolo })), h('span', { text: a.email + ' · ' + (a.titolare ? 'titolare · ' : '') + quando(a.ultimo) })));
+			if (a.tu || a.titolare) { add(card, row); return; }
+			if (mio === 'delteam') {
+				add(row, h('div', { class: 'bop-confirm' }, h('p', { text: (a.nome || a.email) + ' non potrà più entrare nel gestionale.' }),
+					h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) { strAct({ azione: 'team_rimuovi', user_id: a.user_id }, e.currentTarget, 'Accesso rimosso'); } }, 'Rimuovi'),
+						h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
+			} else {
+				var verso = a.ruolo === 'amministratore' ? 'ordini' : 'amministratore';
+				add(row, h('div', { class: 'acc-az' },
+					h('button', { disabled: verso === 'amministratore' && adm >= 2, onclick: function (e) { strAct({ azione: 'team_ruolo', user_id: a.user_id, ruolo: verso }, e.currentTarget, 'Accesso aggiornato'); } }, verso === 'amministratore' ? 'Rendi amministratore' : 'Rendi solo ordini'),
+					h('button', { onclick: function () { S.confirm = { id: a.user_id, what: 'delteam' }; render(); } }, 'Rimuovi')));
+			}
+			add(card, row);
+		});
+		var iv = S.invito && !S.invito.struttura_id ? S.invito : null;
+		I.forEach(function (x) {
+			if (iv && iv.id === x.id) return;
+			add(card, h('div', { class: 'acc-row inv' }, h('div', { class: 'acc-who' }, h('b', null, x.nome, h('span', { class: 'badge s-inviato', text: NOMI_RUOLO[x.ruolo] })), h('span', { text: 'Invito non ancora usato · vale fino al ' + dayShort(x.scade.slice(0, 10)) })),
+				h('div', { class: 'acc-az' }, h('button', { onclick: function (e) { strAct({ azione: 'invito_annulla', invito_id: x.id }, e.currentTarget, 'Invito annullato'); } }, 'Annulla invito'))));
+		});
+		if (iv) add(card, cardInvito(iv, testoInvitoTeam(iv.nome, iv.ruolo, iv.link)));
+		if (ck && ck.id === 'team' && ck.what === 'nuovo') {
+			var nf = S.teamNf || (S.teamNf = { ruolo: 'ordini' }); if (adm >= 2) nf.ruolo = 'ordini';
+			var nome = h('input', { class: 'inp', placeholder: 'Nome e cognome', maxlength: '60', autocomplete: 'off' });
+			var seg = h('div', { class: 'bop-seg', style: 'margin:0' });
+			(function draw() { seg.innerHTML = ''; [['ordini', 'Solo ordini'], ['amministratore', 'Amministratore']].forEach(function (o) { add(seg, h('button', { type: 'button', class: nf.ruolo === o[0] ? 'on' : '', disabled: o[0] === 'amministratore' && adm >= 2, onclick: function () { nf.ruolo = o[0]; draw(); } }, o[1])); }); })();
+			add(card, h('div', { class: 'acc-form' }, nome, seg,
+				adm >= 2 ? h('p', { class: 'soft', style: 'font-size:13px;margin:0', text: 'Ci sono già due amministratori: è il massimo.' }) : null,
+				h('div', { class: 'btns' },
+					h('button', { class: 'btn sm', onclick: function (e) { if (!nome.value.trim()) { toast('Scrivete il nome', true); nome.focus(); return; }
+						strAct({ azione: 'team_invito', nome: nome.value.trim(), ruolo: nf.ruolo }, e.currentTarget, 'Invito pronto: copiatelo e mandatelo'); } }, ico('link'), 'Crea link d\'invito'),
+					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
+			setTimeout(function () { nome.focus(); }, 0);
+		} else add(card, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: 'team', what: 'nuovo' }; S.invito = null; render(); } }, ico('plus'), 'Aggiungi una persona'));
+		add(box, card);
+		return box;
+	}
+
+	/* quando l'app torna in primo piano si vede il logo, mai una schermata vecchia */
+	var COVER = (function () { var t = document.getElementById('splash'), g = t && t.content && t.content.querySelector('svg'); return g ? g.cloneNode(true) : null; })();
+	function copri() {
+		if (!COVER || !device().app || document.getElementById('bop-splash') || document.querySelector('.bop-cover')) return;
+		var c = h('div', { class: 'bop-cover', 'aria-hidden': 'true' }); c.appendChild(COVER.cloneNode(true)); document.body.appendChild(c);
+	}
+	function scopri() {
+		var c = document.querySelector('.bop-cover'); if (!c || c.dataset.out) return;
+		c.dataset.out = '1'; setTimeout(function () { c.classList.add('out'); setTimeout(function () { c.remove(); }, 450); }, 300);
+	}
+	document.addEventListener('visibilitychange', function () { if (document.hidden) copri(); else scopri(); });
+	window.addEventListener('pagehide', copri);
+	window.addEventListener('pageshow', function (e) { if (e.persisted) scopri(); });
+
+	/* ---------- persone: chi lavora con noi, conta dei turni dalle liste nominativi ---------- */
+
+	function vPersone() {
+		var wrap = h('div'), t = today();
+		var F = S.pf || (S.pf = { per: t.slice(0, 7), str: '', q: '', vista: 'persone' });
+		if (!S.pers || S.persFetch) {
+			S.persFetch = false;
+			api('/admin/persone').then(function (r) { var prima = !S.pers; S.pers = r; if (S.view === 'persone' && !S.sheet && !S.wiz && (prima || JSON.stringify(r).length !== S.persLen)) { S.anim = prima; render(); } S.persLen = JSON.stringify(r).length; },
+				function (e) { toast(e.message, true); });
+		}
+		var xl = h('button', { class: 'btn sm quiet', onclick: function () { excelPersone(); } }, ico('copy'), 'Excel');
+		add(wrap, head('Chi lavora con noi', 'Persone', S.pers ? xl : null));
+		if (!S.pers) { add(wrap, h('div', { class: 'bop-list' }, [1, 2, 3, 4].map(function () { return h('i', { class: 'sk row' }); }))); return wrap; }
+		var P = S.pers, nomi = {};
+		P.persone.forEach(function (p) { nomi[p.k] = p.nome; });
+		var mesi = {}, anni = {}, strs = {};
+		P.presenze.forEach(function (x) { mesi[x.d.slice(0, 7)] = 1; anni[x.d.slice(0, 4)] = 1; strs[x.s] = x.s === 'occ' ? 'Personalizzati' : x.sn; });
+		mesi[t.slice(0, 7)] = 1;
+		var selPer = h('select', { class: 'inp', 'aria-label': 'Periodo', onchange: function (e) { F.per = e.target.value; render(); } },
+			Object.keys(mesi).sort().reverse().map(function (m) { return h('option', { value: m, selected: F.per === m, text: monthLabel(m) }); }),
+			Object.keys(anni).sort().reverse().map(function (a) { return h('option', { value: a, selected: F.per === a, text: 'Anno ' + a }); }),
+			h('option', { value: 'tutto', selected: F.per === 'tutto', text: 'Da sempre' }));
+		var selStr = h('select', { class: 'inp', 'aria-label': 'Struttura', onchange: function (e) { F.str = e.target.value; render(); } },
+			h('option', { value: '', text: 'Tutte le strutture' }),
+			Object.keys(strs).sort(function (a, b) { return strs[a].localeCompare(strs[b]); }).map(function (k) { return h('option', { value: k, selected: F.str === k, text: strs[k] }); }));
+		var q = h('input', { class: 'inp', type: 'search', placeholder: 'Cerca un nome', value: F.q, autocomplete: 'off', oninput: function (e) { F.q = e.target.value; disegna(); } });
+		add(wrap, h('div', { class: 'pr-filtri' }, selPer, selStr));
+		var pres = P.presenze.filter(function (x) { return (F.per === 'tutto' || (F.per.length === 4 ? x.d.slice(0, 4) === F.per : x.d.slice(0, 7) === F.per)) && (!F.str || x.s === F.str); });
+		// aggregati
+		var per = {}, turni = {}, primo = {};
+		P.presenze.forEach(function (x) { if (!primo[x.k] || x.d < primo[x.k]) primo[x.k] = x.d; });
+		pres.forEach(function (x) {
+			var p = per[x.k] || (per[x.k] = { k: x.k, n: 0, by: {}, last: '' });
+			p.n++; var sn = x.s === 'occ' ? x.sn : strs[x.s]; p.by[sn] = (p.by[sn] || 0) + 1; if (x.d > p.last) p.last = x.d;
+			var tk = x.o + '-' + x.t; (turni[tk] || (turni[tk] = { d: x.d, sn: x.sn, f: x.f, t: x.t, o: x.o, k: [] })).k.push(x.k);
+		});
+		var nuove = Object.keys(per).filter(function (k) { var d = primo[k]; return F.per === 'tutto' || (F.per.length === 4 ? d.slice(0, 4) === F.per : d.slice(0, 7) === F.per); }).length;
+		add(wrap, h('div', { class: 'bop-kpis k4', style: 'margin:4px 0 22px' },
+			kpi('Persone', Object.keys(per).length, 'al lavoro'), kpi('Turni', Object.keys(turni).length, 'con lista'),
+			kpi('Presenze', pres.length, 'nomi nei turni'), kpi('Nuove', nuove, F.per === 'tutto' ? 'nell\'elenco' : 'prima volta')));
+		var vis = h('div', { class: 'bop-seg pr-seg' });
+		[['persone', 'Per persona'], ['turni', 'Per turno']].forEach(function (o) { add(vis, h('button', { type: 'button', class: F.vista === o[0] ? 'on' : '', onclick: function () { F.vista = o[0]; render(); } }, o[1])); });
+		add(wrap, h('div', { class: 'pr-bar' }, vis, h('label', { class: 'pr-q' }, ico('search'), q)));
+		var lista = h('div');
+		add(wrap, lista);
+		var tutti = Object.keys(per).map(function (k) { return per[k]; });
+		if (F.per === 'tutto' && !F.str) P.persone.forEach(function (p) { if (!per[p.k]) tutti.push({ k: p.k, n: 0, by: {}, last: '' }); });
+		tutti.sort(function (a, b) { return b.n - a.n || (nomi[a.k] || a.k).localeCompare(nomi[b.k] || b.k); });
+		var TT = Object.keys(turni).map(function (k) { return turni[k]; }).sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.sn.localeCompare(b.sn) || a.t - b.t; });
+		S.prExp = { tutti: tutti, turni: TT, nomi: nomi, strs: Object.keys(strs).map(function (k) { return strs[k]; }).sort() };
+		function disegna() {
+			lista.innerHTML = '';
+			var s = (F.q || '').trim().toLowerCase();
+			if (F.vista === 'turni') {
+				var T = s ? TT.filter(function (x) { return x.k.some(function (k) { return (nomi[k] || k).toLowerCase().indexOf(s) >= 0; }); }) : TT;
+				if (!T.length) { add(lista, empty('Nessun turno', 'In questo periodo non ci sono liste nominativi salvate.')); return; }
+				add(lista, h('div', { class: 'bop-list' }, T.slice(0, 300).map(function (x) {
+					var d = dt(x.d);
+					return h('button', { class: 'bop-row pr-turno', onclick: function () { if (find(x.o)) openOrdine(x.o); } },
+						h('div', { class: 'bop-date' }, h('span', { text: GS[d.getDay()] }), h('b', { text: d.getDate() }), h('span', { text: MM[d.getMonth()].slice(0, 3) })),
+						h('div', { class: 'body' }, h('div', { class: 'top' }, h('span', { class: 'name', text: x.sn })), h('div', { class: 'sub', text: 'Turno ' + x.t + orPr(x.f) + ' · ' + plur(x.k.length, 'persona', 'persone') }),
+							h('div', { class: 'sub2', text: x.k.map(function (k) { return nomi[k] || k; }).join(', ') })));
+				})));
+				return;
+			}
+			var L = s ? tutti.filter(function (p) { return (nomi[p.k] || p.k).toLowerCase().indexOf(s) >= 0; }) : tutti;
+			if (!L.length) { add(lista, empty(s ? 'Nessun nome trovato' : 'Nessuna persona', s ? 'Provate con un altro nome.' : 'I nomi arrivano da soli dalle liste nominativi che salvate negli ordini.')); return; }
+			add(lista, h('div', { class: 'pr-list' }, L.slice(0, 400).map(function (p) {
+				var nm = nomi[p.k] || p.k, by = Object.keys(p.by).sort(function (a, b) { return p.by[b] - p.by[a]; });
+				return h('button', { class: 'pr-row' + (p.n ? '' : ' zero'), onclick: function () { S.sheet = { type: 'persona', k: p.k }; renderSheet(); } },
+					h('span', { class: 'pr-av', text: sigla(nm) }),
+					h('span', { class: 'pr-t' }, h('b', { text: nm }), h('small', { text: p.n ? by.map(function (b) { return b + ' ' + p.by[b]; }).join(' · ') : 'Nessun turno nel periodo' })),
+					h('span', { class: 'pr-n' }, h('b', { text: p.n }), h('small', { text: p.n === 1 ? 'turno' : 'turni' })));
+			})));
+		}
+		disegna();
+		add(wrap, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:14px', text: 'Ogni nome scritto in una lista nominativi entra da solo nell\'elenco. Un turno conta una volta per persona.' }));
+		return wrap;
+	}
+	function sPersona() {
+		var k = S.sheet.k, P = S.pers, nm = k;
+		P.persone.forEach(function (p) { if (p.k === k) nm = p.nome; });
+		var L = P.presenze.filter(function (x) { return x.k === k; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+		var by = {}; L.forEach(function (x) { var sn = x.sn; by[sn] = (by[sn] || 0) + 1; });
+		var top = h('div', null, h('span', { class: 't-label', text: plur(L.length, 'turno', 'turni') + (L.length ? ' · dal ' + dayShort(L[L.length - 1].d) : '') }), h('h2', { class: 't-title', style: 'margin-top:8px', text: nm }));
+		var b = h('div');
+		if (Object.keys(by).length) add(b, h('div', { class: 'pr-by' }, Object.keys(by).sort(function (x, y) { return by[y] - by[x]; }).map(function (s) { return h('span', null, h('b', { text: by[s] }), s); })));
+		if (!L.length) add(b, empty('Nessun turno', 'Questo nome non compare in liste di ordini attivi.'));
+		else add(b, h('div', { class: 'bop-avvisi' }, L.map(function (x) {
+			return h('button', { class: 'av', onclick: function () { if (find(x.o)) { closeSheet(); openOrdine(x.o); } } },
+				h('span', { class: 'av-i' }, ico('cal')), h('span', { class: 'av-t' }, h('b', { text: dayLong(x.d) }), h('span', { text: x.sn + ' · turno ' + x.t + orPr(x.f) })));
+		})));
+		return sheetFrame(top, b);
+	}
+	function orPr(f) { f = String(f || '').replace(/^–|–$/g, ''); return f ? ' · ' + f : ''; }
+	function excelPersone() {
+		var X = S.prExp; if (!X) return;
+		var F = S.pf, q = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+		var righe;
+		if (F.vista === 'turni') righe = [['Data', 'Struttura', 'Turno', 'Orario', 'Persone', 'Nomi']].concat(X.turni.map(function (x) { return [x.d, x.sn, x.t, orPr(x.f).slice(3), x.k.length, x.k.map(function (k) { return X.nomi[k] || k; }).join(', ')]; }));
+		else righe = [['Nome', 'Turni'].concat(X.strs)].concat(X.tutti.map(function (p) { return [X.nomi[p.k] || p.k, p.n].concat(X.strs.map(function (s) { return p.by[s] || 0; })); }));
+		var csv = '﻿' + righe.map(function (r) { return r.map(q).join(';'); }).join('\r\n');
+		var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'persone-' + (F.per === 'tutto' ? 'da-sempre' : F.per) + (F.vista === 'turni' ? '-turni' : '') + '.csv' });
+		document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+		toast('File pronto: si apre con Excel');
+	}
+
 
 	/* ---------- schede dal basso ---------- */
 
@@ -1106,7 +1311,7 @@
 		var old = document.querySelector('.bop-sheet-bg'), keep = old ? old.querySelector('.sh-body').scrollTop : 0;
 		if (old) old.remove();
 		if (!S.sheet) { if (old) document.documentElement.style.overflow = ''; return; }
-		var f = { ordine: sOrdine, chiusura: sChiusura, turno: sTurno, giorno: sGiorno, lista: sLista, avvisi: sAvvisi }[S.sheet.type];
+		var f = { ordine: sOrdine, chiusura: sChiusura, turno: sTurno, giorno: sGiorno, lista: sLista, avvisi: sAvvisi, persona: sPersona }[S.sheet.type];
 		var el = f(); if (old) el.classList.add('still'); root.appendChild(el);
 		el.querySelector('.sh-body').scrollTop = keep;
 		document.documentElement.style.overflow = 'hidden';

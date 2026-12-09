@@ -19,3 +19,4 @@
 .bop-full > .bop-top{view-transition-name:gx-top}
 .bop-full > .bop-nav{view-transition-name:gx-nav}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+.gx-note{color:#A8A8A8;font-size:14px;line-height:1.5;text-align:center;margin:-4px 0 18px}

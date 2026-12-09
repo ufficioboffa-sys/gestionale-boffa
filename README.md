@@ -8,7 +8,10 @@ Gestionale unico di Boffa Eventi. Moduli attivi: **Staffing** (ordini delle stru
 
 ## Gestione quotidiana (senza Claude)
 - **Articoli, magazzini, categorie, causali:** dall'app, scheda *Gestione*.
-- **Aggiungere una persona:** Supabase › Authentication › Users › *Add user* (email e password), poi assegnare il ruolo nella tabella `profili` (Table Editor).
+- **Aggiungere una persona del team:** Staffing › Strutture › *Accessi al gestionale* › *Aggiungi una persona*: si copia il link d'invito, la persona sceglie email e password. Ruoli: *amministratore* (al massimo due, titolare compreso) o *solo ordini* (vede solo Ordini e Calendario).
+- **Accesso di una struttura:** Strutture › scheda della struttura › *Link d'iscrizione*: la struttura apre il link e sceglie la sua email e password (link valido 14 giorni, una volta sola). In alternativa il titolare crea lui email e password.
+- **Persone:** menu Gestionale › *Persone*. Ogni nome scritto in una lista nominativi entra da solo nella tabella `persone`; conta dei turni per persona e per struttura, filtri e file Excel.
+- Il ruolo si può sempre correggere a mano nella tabella `profili` (valori: amministratore, ordini, struttura, magazzino). Inviti: tabella `ord_inviti` (il link è salvato solo come impronta sha256).
 - **Copia dei dati:** app › Gestione › *Scarica una copia dei dati* (JSON con tutte le tabelle).
 
 ## Indirizzi

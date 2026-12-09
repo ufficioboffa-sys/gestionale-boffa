@@ -1029,3 +1029,45 @@ body.bop-body{overscroll-behavior-y:none}
 .acc-ok pre{margin:10px 0 12px;font:13px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 .acc-ok .btn{background:var(--bg);color:var(--fg);border-color:var(--bg)}
 .acc-ok .btn.quiet{background:transparent;color:var(--bg);border-color:transparent}
+
+/* v3 accessi del team, link d'iscrizione, persone, logo al ritorno nell'app */
+.acc-info{font-size:12.5px;line-height:1.5;margin:-4px 0 14px}
+.bop-mod-menu .mod-out,.nav-mod .mod-out{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;border-radius:0 0 12px 12px}
+/* persone */
+.pr-filtri{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+.pr-filtri .inp{margin:0;min-width:0}
+.pr-bar{display:flex;gap:10px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.pr-bar .pr-seg{margin:0;flex:1 1 240px}
+.pr-q{flex:1 1 220px;position:relative;display:block}
+.pr-q svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--dim);pointer-events:none}
+.pr-q .inp{margin:0;padding-left:40px;width:100%}
+.pr-list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.pr-row{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);text-align:left;width:100%;transition:background .15s ease}
+.pr-row:active{background:var(--panel)}
+@media (hover:hover){.pr-row:hover{background:var(--panel)}}
+.pr-row.zero{opacity:.5}
+.pr-av{flex:0 0 40px;height:40px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font:600 12.5px/1 var(--display);letter-spacing:.06em}
+.pr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pr-t b{font:600 14px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-t small{font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-n{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pr-n b{font:600 22px/1 var(--display)}
+.pr-n small{font:500 9.5px/1 var(--text);letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+.pr-turno .sub2{line-height:1.45}
+.pr-by{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.pr-by span{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line2);border-radius:999px;font-size:13px;color:var(--soft)}
+.pr-by b{font:600 14px/1 var(--display);color:var(--fg)}
+
+/* ritorno nell'app: il logo copre la schermata finché non è pronta */
+.bop-cover{position:fixed;inset:0;z-index:400;background:#111111;display:grid;place-items:center;transition:opacity .4s ease}
+.bop-cover svg{width:112px;height:auto;fill:#FFFFFF}
+.bop-cover *{animation:none!important}
+.bop-cover.out{opacity:0;pointer-events:none}
+@media (max-width:380px){.pr-filtri{grid-template-columns:1fr}}
+.bop-nav-in.n3{grid-template-columns:repeat(3,minmax(0,1fr));max-width:340px}
+.bop-str.team{padding-top:6px}
+.acc-who b .badge{margin-left:10px;vertical-align:2px;word-break:normal}
+.acc-row.inv .acc-who b{font-weight:400;color:var(--soft)}
+.acc-ok .link{display:flex;gap:8px;align-items:flex-start;margin:10px 0 12px;font:13px/1.5 ui-monospace,Menlo,monospace;word-break:break-all}
+.acc-ok .link svg{width:15px;height:15px;flex:0 0 auto;margin-top:2px}
+.acc-add.acc-inv{padding-top:14px}
