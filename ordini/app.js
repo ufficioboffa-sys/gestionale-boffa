@@ -685,7 +685,7 @@
 		requestAnimationFrame(function () { go2(S.homeWk, true); });
 		if (window.ResizeObserver) new ResizeObserver(function () { track.scrollLeft = S.homeWk * track.clientWidth; }).observe(track);
 		var box = h('div', { class: 'bop-wbox' },
-			h('div', { class: 'bop-sec' }, lab, h('div', { class: 'wk-nav' }, prev, next, h('button', { class: 'wk-cal', onclick: function () { S.calSel = sel || t; S.calM = (sel || t).slice(0, 7); go('cal'); }, text: 'Calendario' }))),
+			h('div', { class: 'bop-sec' }, lab, h('div', { class: 'wk-nav' }, prev, next)),
 			track);
 		return box;
 	}
@@ -1401,11 +1401,19 @@
 
 	/* ---------- schede dal basso ---------- */
 
+	/* chiudere una scheda con modifiche non salvate: prima si chiede */
+	function tentaChiudi(dopo) {
+		if (S.sheet && S.sheet.dirty) { S.sheet.esci = true; renderSheet(); var bd = document.querySelector('.bop-sheet .sh-body'); if (bd) bd.scrollTop = 0; return; }
+		closeSheet(); if (dopo) dopo();
+	}
 	function closeSheet() { S.sheet = null; var b = document.querySelector('.bop-sheet-bg'); if (b) b.remove(); document.documentElement.style.overflow = ''; }
 	function sheetFrame(top, body) {
-		var bg = h('div', { class: 'bop-sheet-bg', onclick: function (e) { if (e.target === bg) { closeSheet(); if (S.wiz) renderWiz(); } } },
+		var bg = h('div', { class: 'bop-sheet-bg', onclick: function (e) { if (e.target === bg) tentaChiudi(function () { if (S.wiz) renderWiz(); }); } },
 			h('div', { class: 'bop-sheet', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'grab' }),
-				h('div', { class: 'sh-top' }, h('div', { style: 'min-width:0' }, top), h('button', { class: 'x', 'aria-label': S.sheet && S.sheet.back ? 'Torna alla giornata' : 'Chiudi', onclick: function () { var bk = S.sheet && S.sheet.back; closeSheet(); if (bk) openGiorno(bk); } }, ico(S.sheet && S.sheet.back ? 'back' : 'x'))),
+				h('div', { class: 'sh-top' }, h('div', { style: 'min-width:0' }, top), h('button', { class: 'x', 'aria-label': S.sheet && S.sheet.back ? 'Torna alla giornata' : 'Chiudi', onclick: function () { var bk = S.sheet && S.sheet.back; tentaChiudi(function () { if (bk) openGiorno(bk); }); } }, ico(S.sheet && S.sheet.back ? 'back' : 'x'))),
+				S.sheet && S.sheet.esci ? h('div', { class: 'bop-confirm sh-ask' }, h('p', { text: 'Ci sono modifiche non salvate. Uscendo andranno perse.' }),
+					h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', onclick: function () { S.sheet.esci = false; renderSheet(); } }, 'Resta e salva'),
+						h('button', { class: 'btn sm quiet', onclick: function () { var bk = S.sheet.back; S.sheet.dirty = false; closeSheet(); if (bk) openGiorno(bk); else if (S.wiz) renderWiz(); } }, 'Esci senza salvare'))) : null,
 				h('div', { class: 'sh-body' }, body)));
 		return bg;
 	}
@@ -1512,8 +1520,9 @@
 		if (o.note) { add(b, sec('Raccomandazioni')); add(b, h('div', { class: 'bop-note', text: o.note })); }
 
 		if (OWNER) add(b, ownerPanel(o));
-		if (OWNER && (o.eventi || []).length) {
-			add(b, sec('Cronologia'));
+		if (OWNER) {
+			if ((o.eventi || []).length) add(b, sec('Cronologia'));
+			if ((o.eventi || []).length)
 			add(b, h('ol', { class: 'bop-crono' }, (o.eventi || []).slice().reverse().map(function (e) {
 				return h('li', { class: e.tipo === 'modificato' && e.per === 'adm' ? 'mod' : '' }, h('time', { text: quando(e.ts) }), h('span', { text: e.testo }));
 			})));
@@ -1556,8 +1565,14 @@
 		}
 		add(wrap, h('div', { class: 'bop-decide' },
 			h('button', { class: 'ok' + (cur === 'confermato' ? ' on' : ''), onclick: function (e) { setStato('confermato', e.currentTarget, 'Ordine confermato'); } }, ico('check'), cur === 'confermato' ? 'Confermato' : 'Conferma'),
-			h('button', { class: cur === 'nondisp' ? 'on' : '', onclick: function (e) { setStato('nondisp', e.currentTarget, 'Ordine negato'); } }, ico('x'), cur === 'nondisp' ? 'Negato' : 'Nega'),
-			h('button', { class: cur === 'annullato' ? 'on' : '', onclick: function (e) { setStato('annullato', e.currentTarget, 'Ordine annullato'); } }, ico('trash'), cur === 'annullato' ? 'Annullato' : 'Annulla')));
+			h('button', { class: cur === 'nondisp' ? 'on' : '', onclick: function () { if (cur === 'nondisp') return; sh.confirm = 'stato:nondisp'; renderSheet(); } }, ico('x'), cur === 'nondisp' ? 'Negato' : 'Nega'),
+			h('button', { class: cur === 'annullato' ? 'on' : '', onclick: function () { if (cur === 'annullato') return; sh.confirm = 'stato:annullato'; renderSheet(); } }, ico('trash'), cur === 'annullato' ? 'Annullato' : 'Annulla')));
+		if (sh.confirm === 'stato:nondisp' || sh.confirm === 'stato:annullato') {
+			var kk = sh.confirm.slice(6), avv = o.strutturaId !== 'occ' ? ' ' + o.struttura + ' riceve subito l\'avviso.' : '';
+			add(wrap, h('div', { class: 'bop-confirm', style: 'margin:-6px 0 18px' }, h('p', { text: (kk === 'annullato' ? 'Annullare questo ordine?' : 'Negare questo ordine? Vuol dire che non riuscite a coprirlo.') + avv }),
+				h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) { sh.confirm = null; setStato(kk, e.currentTarget, kk === 'annullato' ? 'Ordine annullato' : 'Ordine negato'); } }, kk === 'annullato' ? 'Sì, annulla' : 'Sì, nega'),
+					h('button', { class: 'btn sm ghost', onclick: function () { sh.confirm = null; renderSheet(); } }, 'No'))));
+		}
 		function inp(key, label, ph, area, hint) {
 			var el = h(area ? 'textarea' : 'input', { class: 'inp', placeholder: ph, oninput: function (e) { d[key] = e.target.value; mark(); } });
 			el.value = d[key];
@@ -1619,9 +1634,26 @@
 		var cnt = h('span', { class: 'cnt' });
 		var top = h('div', null, h('span', { class: 't-label', text: multi ? 'Liste della giornata' : 'Lista nominativi' }), h('div', { style: 'margin-top:8px' }, cnt));
 		var b = h('div'), k = 0;
-		function count() { var n = 0; sh.vals.forEach(function (ov) { ov.forEach(function (l) { l.forEach(function (x) { if (x.trim()) n++; }); }); }); cnt.textContent = n + ' di ' + totU + ' inseriti'; cnt.classList.toggle('full', n >= totU); }
+		var kn = function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+		var fuori = {}; // nomi già in liste di altri ordini dello stesso giorno
+		S.data.ordini.forEach(function (x) { if (x.data !== os[0].data || !attivo(x) || os.some(function (y) { return y.id === x.id; })) return; (x.nominativi || []).forEach(function (l) { (l || []).forEach(function (nm) { var k2 = kn(nm); if (k2) fuori[k2] = x.struttura; }); }); });
+		var dupBox = h('p', { class: 'np-dup', hidden: true });
+		function count() {
+			var n = 0, c = {};
+			sh.vals.forEach(function (ov) { ov.forEach(function (l) { l.forEach(function (x) { var k2 = kn(x); if (k2) { n++; c[k2] = (c[k2] || 0) + 1; } }); }); });
+			cnt.textContent = n + ' di ' + totU + ' inseriti'; cnt.classList.toggle('full', n >= totU);
+			var rip = 0, alt = [];
+			[].forEach.call(b.querySelectorAll('.np-line input.inp'), function (el) {
+				var k2 = kn(el.value), d2 = k2 && (c[k2] > 1 || fuori[k2]);
+				el.parentNode.classList.toggle('dup', !!d2); el.title = d2 ? (fuori[k2] ? 'Già in lista da ' + fuori[k2] : 'Nome ripetuto') : '';
+			});
+			Object.keys(c).forEach(function (k2) { if (c[k2] > 1) rip++; if (fuori[k2]) alt.push(fuori[k2]); });
+			var tx = [rip ? plur(rip, 'nome scritto due volte', 'nomi scritti due volte') : '', alt.length ? plur(alt.length, 'nome è', 'nomi sono') .replace(/^(\d+) /, '$1 ') + ' già in lista per ' + alt.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') + ' lo stesso giorno' : ''].filter(Boolean).join(' · ');
+			dupBox.hidden = !tx; dupBox.textContent = tx ? 'Attenzione: ' + tx + '.' : '';
+		}
 		var note = h('div', { class: 'bop-notepad' });
 		add(note, h('h3', { class: 'np-date', text: dataTitolo(os[0].data) }));
+		add(note, dupBox);
 		if (multi) add(note, h('p', { class: 'np-hint', text: 'Tenete premuto ⋮⋮ e trascinate un nome in un altro turno o in un\'altra struttura. I numeri si rimettono in ordine da soli.' }));
 		add(b, note);
 		os.forEach(function (o, oi) {
@@ -1889,13 +1921,15 @@
 		var steps = ['Giorno', s && s.tipo === 'ristorante' ? 'Turni' : 'Turno', 'Riepilogo'];
 		add(el, h('div', { class: 'bop-wiz-top' }, h('div', { class: 'in' },
 			h('div', { class: 'bar' },
-				h('button', { 'aria-label': w.step > 1 ? 'Indietro' : 'Chiudi', onclick: function () { if (w.step > 1 && !(w.id && w.step === 3)) { w.step--; renderWiz(); } else closeWiz(); } }, ico(w.step > 1 && !(w.id && w.step === 3) ? 'back' : 'x')),
+				h('button', { 'aria-label': w.step > 1 ? 'Indietro' : 'Chiudi', onclick: function () { if (w.step > 1 && !(w.id && w.step === 3)) { w.step--; renderWiz(); } else if ((w.avanti || w.id || (w.note || '').trim()) && !w.chiedi) { w.chiedi = true; renderWiz(); } else closeWiz(); } }, ico(w.step > 1 && !(w.id && w.step === 3) ? 'back' : 'x')),
 				h('span', { class: 't-label', style: 'color:var(--fg)', text: w.id ? 'Modifica ordine' : 'Nuovo ordine' }),
 				h('span', { style: 'width:24px' })),
 			h('div', { class: 'bop-prog' }, steps.map(function (l, i) {
 				return h('div', { class: i < w.step ? 'on' : '', style: w.id ? 'cursor:pointer' : null, onclick: w.id || i + 1 < w.step ? function () { if (i + 1 === 1 || wizCan(i)) { w.step = i + 1; renderWiz(); } } : null }, h('i'), h('span', { text: l }));
 			})))));
 		var body = h('div', { class: 'in' });
+		if (w.chiedi) add(body, h('div', { class: 'bop-confirm', style: 'margin-bottom:18px' }, h('p', { text: w.id ? 'Uscire senza salvare le modifiche?' : 'Uscire? L\'ordine non è ancora stato inviato e andrà perso.' }),
+			h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', onclick: function () { w.chiedi = false; renderWiz(); } }, 'Continua'), h('button', { class: 'btn sm quiet', onclick: closeWiz }, 'Esci'))));
 		add(body, [null, wStep1, wStep2, wStep3][w.step](s));
 		add(el, h('div', { class: 'bop-wiz-body' }, body));
 
@@ -1903,7 +1937,7 @@
 		var foot = h('div', { class: 'in' },
 			h('div', { class: 'tot' }, h('b', { text: w.step === 1 ? (w.giorni.length > 1 ? plur(w.giorni.length, 'giorno', 'giorni') : w.giorni.length ? dayShort(w.giorni[0]) : '—') : plur(tot, 'persona', 'persone') }),
 				h('span', { text: w.step === 1 ? (s ? s.nome : 'Scegliete la struttura') : plur(w.turni.length, 'turno', 'turni') + (w.giorni.length > 1 ? ' al giorno' : '') })));
-		if (w.step < 3) add(foot, h('button', { class: 'btn', disabled: !wizCan(w.step), onclick: function () { w.step++; renderWiz(); } }, 'Avanti', ico('next')));
+		if (w.step < 3) add(foot, h('button', { class: 'btn', disabled: !wizCan(w.step), onclick: function () { w.step++; w.avanti = true; w.chiedi = false; renderWiz(); } }, 'Avanti', ico('next')));
 		else add(foot, h('button', { class: 'btn', disabled: !wizCan(2) || w.sending, onclick: sendWiz }, w.sending ? 'Invio…' : (w.id ? 'Salva modifiche' : w.giorni.length > 1 ? 'Invia ' + w.giorni.length + ' ordini' : 'Invia ordine')));
 		add(el, h('div', { class: 'bop-wiz-foot' }, foot));
 		swap();
@@ -2042,6 +2076,9 @@
 		w.turni.forEach(function (t) { if (s.modulo === 'ruoli') t.unita = totTurno(s, t); });
 		var o = { evento: w.evento === 'Altro' ? 'Altro: ' + w.altro.trim() : w.evento, turni: w.turni, modulo: s.modulo, unita: w.turni.reduce(function (a, t) { return a + t.unita; }, 0), perGiorno: w.giorni.length > 1 };
 		add(wrap, h('div', { class: 'bop-head' }, h('span', { class: 't-label', text: '03 · Riepilogo' }), h('h2', { class: 't-title', text: 'Controllate e inviate' })));
+		var gia = s.occ ? [] : S.data.ordini.filter(function (x) { return x.strutturaId === s.id && w.giorni.indexOf(x.data) >= 0 && attivo(x) && x.id !== w.id; });
+		if (gia.length) add(wrap, h('div', { class: 'bop-warn' }, ico('alert'), h('div', null, h('b', { text: gia.length > 1 ? 'Ci sono già ' + gia.length + ' ordini per questi giorni' : 'C\'è già un ordine per questo giorno' }),
+			h('span', { text: gia.map(function (x) { return dayShort(x.data) + ' · n. ' + x.numero + ' · ' + plur(x.unita, 'persona', 'persone') + ' · ' + (STATI[x.stato] || x.stato); }).join('\n') + '\nControllate di non inviarlo due volte: se serve cambiare quello, aprite l\'ordine e modificatelo.' }))));
 		var box = h('div', { class: 'bop-recap' });
 		var many = w.giorni.length > 1;
 		add(box, h('div', { class: 'hd' }, h('span', { class: 't-label', text: s.nome + (many ? '' : ' · ' + giornoSett(wData(w))) }), h('p', { class: 't-big', text: many ? plur(w.giorni.length, 'giorno', 'giorni') : giornoMese(wData(w)) }),
@@ -2081,7 +2118,7 @@
 
 	/* ---------- avvio ---------- */
 
-	document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.sheet) { closeSheet(); if (S.wiz) renderWiz(); } } });
+	document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.sheet) tentaChiudi(function () { if (S.wiz) renderWiz(); }); } });
 	setInterval(function () { if (!document.hidden && !S.wiz && !S.sheet) load(true); }, 60000);
 	document.addEventListener('visibilitychange', function () { if (!document.hidden && !S.wiz && !S.sheet) load(true); });
 	/* trascinare in giù dall'alto per aggiornare: nell'app a schermo intero non c'è il tasto ricarica */
