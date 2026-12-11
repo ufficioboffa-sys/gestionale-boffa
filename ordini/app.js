@@ -930,17 +930,15 @@
 		}
 		// la settimana in cima: si sceglie subito il giorno
 		var wk = weekScroller(t, S.regSel || dom, function (d) { S.regSel = (S.regSel === d) ? null : d; S.swap = true; render(); }); wk.classList.add('rg-week'); add(wrap, wk);
-		var cn3 = cardNotifiche(false); if (cn3) { cn3.style.marginBottom = '14px'; add(wrap, cn3); }
-		add(wrap, oggiDaFare(t, dom, gest, chi));
-		// sul computer: giornata e numeri affiancati, la settimana sotto
-		var rg = h('div', { class: 'rg-top' });
-		add(wrap, rg);
-		add(rg, regiaHero(t, dom));
-		add(rg, h('div', { class: 'bop-kpis k4', style: 'margin:22px 0 22px' },
-			kpi('Da confermare', gest.length, plur(gest.length, 'ordine', 'ordini'), gest.length > 0, function () { S.filtro = 'gestire'; render(); }),
+		// sotto la settimana: a sinistra la giornata e i giorni, a destra (sul telefono subito dopo la giornata) le cose da fare e i numeri
+		var grid = h('div', { class: 'rg-grid' }), main = h('div', { class: 'rg-main' }), side = h('aside', { class: 'rg-side' });
+		add(wrap, grid); add(grid, regiaHero(t, dom)); add(grid, side); add(grid, main);
+		add(side, oggiDaFare(t, dom, gest, chi));
+		add(side, h('div', { class: 'bop-kpis rg-num' },
 			kpi(cap(MM[dt(t).getMonth()]), L.filter(function (o) { return o.data.slice(0, 7) === t.slice(0, 7) && attivo(o) && byStr(o); }).reduce(function (a, o) { return a + o.unita; }, 0), 'unità nel mese', false, function () { go('riepilogo'); }),
-			kpi('7 giorni', sett.reduce(function (a, o) { return a + o.unita; }, 0), 'unità in ' + plur(giorniDi(sett).length, 'giorno', 'giorni'), false, function () { S.filtro = 'giorni'; render(); }),
-			kpi('Liste', chi.length, 'da inviare', false, function () { S.filtro = 'chiusure'; render(); })));
+			kpi('7 giorni', sett.reduce(function (a, o) { return a + o.unita; }, 0), 'unità in ' + plur(giorniDi(sett).length, 'giorno', 'giorni'), false, function () { S.filtro = 'giorni'; render(); })));
+		var cn3 = cardNotifiche(false); if (cn3) add(side, cn3);
+		wrap = main;
 		var F = [['giorni', 'Prossimi giorni'], ['gestire', 'Da confermare'], ['chiusure', 'Liste da inviare'], ['annullati', 'Annullati'], ['passati', 'Storico']];
 		add(wrap, h('div', { class: 'bop-chips' }, F.map(function (x) { return h('button', { class: 'bop-chip' + (f === x[0] ? ' on' : ''), onclick: function () { S.filtro = x[0]; render(); } }, x[1]); })));
 		if (strs.length > 1) {
@@ -956,7 +954,7 @@
 			var list = { gestire: gest.slice().reverse(), chiusure: chi.slice().reverse(), annullati: L.filter(function (o) { return o.stato === 'annullato' && byStr(o); }).reverse() }[f];
 			add(wrap, list.length ? listByDay(list, true) : empty(f === 'gestire' ? 'Tutto confermato' : 'Nessun ordine', f === 'gestire' ? 'Non ci sono ordini da confermare.' : 'Nessun ordine in questa vista.'));
 		}
-		return wrap;
+		return grid.parentNode;
 	}
 
 	/* ---------- regia: giornata ---------- */
