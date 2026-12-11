@@ -6,7 +6,7 @@ import qrcode from '/vendor/qrcode.js?v=cef352d78a';
 
 let ME = { nome: '', email: '', ruolo: '' };
 const LOGO='/assets/logo-riga-bianco.svg';
-let MAG=[],ALL=[],CAT=[],SIG={},ITEMS=[],MOV=[],CAU=[],CATID={},LUO={},DIS=null,EVE=[];
+let MAG=[],ALL=[],CAT=[],SIG={},ITEMS=[],MOV=[],CAU=[],CATID={},LUO={},DIS=null,EVE=[],CLI=[];
 const STDEF={nol:{nome:'A noleggio',c:'repeating-linear-gradient(45deg,#fff 0 3px,#3A3A3A 3px 6px)'},man:{nome:'In manutenzione',c:'repeating-linear-gradient(45deg,#A8A8A8 0 3px,#3A3A3A 3px 6px)'},sma:{nome:'Smarrito',c:'#e5484d'}};
 const TIPO2ST={noleggio:'nol',manutenzione:'man',smarrito:'sma'};
 let ST=[];
@@ -74,7 +74,7 @@ function home(){
  <div class="bop-kpis k4" style="margin:22px 0 22px">
  ${kpi('A noleggio',fmt(sumIn('nol')),'pezzi fuori',st('nol')?'data-mag="nol"':'')}
  ${kpi('Rientri',rit.length,rit.length?'in ritardo':'nessun ritardo','data-ritardi',rit.length>0)}
- ${kpi('Manutenzione',fmt(sumIn('man')),'pezzi da sistemare',st('man')?'data-mag="man"':'')}
+ ${kpi('Da sistemare',fmt(sumIn('man')),'pezzi in manutenzione','data-fix',sumIn('man')>0)}
  ${kpi('Smarriti',fmt(sumIn('sma')),'pezzi',st('sma')?'data-mag="sma"':'',sumIn('sma')>0)}
  </div>`+
  sec('Magazzini','<button data-add="mag">+ Aggiungi</button>')+
@@ -123,33 +123,146 @@ function eve(){const t=oggiISO(),pr=prossimi(),pass=EVE.filter(e=>!pr.includes(e
  (pass.length?sec('Passati e annullati')+`<div class="bop-list">${pass.map(evRow).join('')}</div>`:'')}
 
 const E={};
+const telLink=t=>'tel:'+String(t||'').replace(/[^\d+]/g,'');
 function evApri(id){const e=EVE.find(x=>x.id===id);
- if(e)Object.assign(E,{id:e.id,nome:e.nome,luogo:e.luogo||'',dal:e.dal,al:e.al,note:e.note||'',stato:e.stato,righe:e.righe.filter(r=>r.q>0).map(r=>({...r})),q:'',ann:false});
- else{const d=new Date();d.setDate(d.getDate()+7);const g=d.toISOString().slice(0,10);Object.assign(E,{id:null,nome:'',luogo:'',dal:g,al:g,note:'',stato:'prenotato',righe:[],q:'',ann:false})}
+ if(e)Object.assign(E,{id:e.id,nome:e.nome,tel:e.tel||'',luogo:e.luogo||'',dal:e.dal,al:e.al,note:e.note||'',stato:e.stato,righe:e.righe.filter(r=>r.q>0).map(r=>({...r})),q:'',ann:false});
+ else{const d=new Date();d.setDate(d.getDate()+7);const g=d.toISOString().slice(0,10);Object.assign(E,{id:null,nome:'',tel:'',luogo:'',dal:g,al:g,note:'',stato:'prenotato',righe:[],q:'',ann:false})}
  evSheet()}
+const evModifica=()=>E.stato==='prenotato'; // le quantità si cambiano solo finché i pezzi non sono usciti
 function evRighe(){if(!E.righe.length)return empty('Nessun articolo','Cercalo qui sotto e aggiungilo.');
- return `<div class="bop-card" style="padding-block:4px">${E.righe.map((r,i)=>{const it=ITid(r.art);if(!it)return '';const lib=liberi(it,E.dal,E.al,E.id),ko=r.q>lib&&attivo(E);
-  return `<div class="bop-step"><span class="lab">${esc(it.n)}<small${ko?' class="mz-ko"':''}>${ko?'Non bastano: ':''}liberi ${Math.max(lib,0)} ${UN(it)} per queste date${it.t==='cassa'?' · '+it.pc+' pezzi l\'una':''}</small></span><div class="ctl"><button data-eq="${i}:-1" aria-label="Meno">${ico(r.q<=1?'x':'minus')}</button><input class="mz-num" type="number" min="0" value="${r.q}" inputmode="numeric" data-eqi="${i}" aria-label="Quantità"><button data-eq="${i}:1" aria-label="Più">${ico('plus')}</button></div></div>`}).join('')}</div>`}
+ if(!evModifica())return `<div class="bop-card mz-rows">${E.righe.map(r=>{const it=ITid(r.art);return it?`<div class="mz-mrow"><div><b>${esc(it.n)}</b></div><div class="mz-q">${r.q}<small>${UN(it)}</small></div></div>`:''}).join('')}</div>`;
+ return `<div class="bop-card" style="padding-block:4px">${E.righe.map((r,i)=>{const it=ITid(r.art);if(!it)return '';const lib=liberi(it,E.dal,E.al,E.id),ko=r.q>lib;
+  return `<div class="bop-step"><span class="lab">${esc(it.n)}<small${ko?' class="mz-ko"':''}>${ko?'Non bastano: ':''}liberi ${Math.max(lib,0)} ${UN(it)} in quei giorni${it.t==='cassa'?' · '+it.pc+' pezzi l\'una':''}</small></span><div class="ctl"><button data-eq="${i}:-1" aria-label="Meno">${ico(r.q<=1?'x':'minus')}</button><input class="mz-num" type="number" min="0" value="${r.q}" inputmode="numeric" data-eqi="${i}" aria-label="Quantità"><button data-eq="${i}:1" aria-label="Più">${ico('plus')}</button></div></div>`}).join('')}</div>`}
 function evRis(){const q=E.q.trim().toLowerCase();if(!q)return '';
  const l=ITEMS.filter(i=>!E.righe.some(r=>r.art===i.id)&&(i.n+' '+i.c).toLowerCase().includes(q)).slice(0,6);
  return l.length?`<div class="bop-list" style="margin-top:8px">${l.map(i=>`<button class="bop-row" data-eadd="${i.id}"><div class="body"><span class="name">${esc(i.n)}</span><span class="sub2">liberi ${Math.max(liberi(i,E.dal,E.al,E.id),0)} ${UN(i)}</span></div><span class="mz-go">${ico('plus')}</span></button>`).join('')}</div>`:`<p class="mz-hint" style="margin-top:8px">Nessun articolo trovato.</p>`}
-function evSheet(){const nuovo=!E.id,dt=(id,v)=>`<input class="inp" type="date" id="${id}" value="${v}" style="color-scheme:dark">`;
- const body=fld('Cliente o evento',inp('enome',E.nome,'Es. Matrimonio Rossi'))+fld('Luogo',inp('eluogo',E.luogo,'Es. Tenuta San Salvatore, Paestum'))+
+// clienti già salvati che iniziano come quello che scrivi
+function evCli(){const q=E.nome.trim().toLowerCase();if(q.length<2||E.cliOk)return '';
+ const l=CLI.filter(c=>c.nome.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))||c.nome.toLowerCase().startsWith(q)).filter(c=>c.nome.toLowerCase()!==q).slice(0,4);
+ return l.length?`<div class="np-sug mz-sugs">${l.map(c=>`<button data-ecli="${c.id}">${esc(c.nome)}${c.tel?` · ${esc(c.tel)}`:''}</button>`).join('')}</div>`:''}
+function evStato(){const t=oggiISO();
+ if(E.stato==='prenotato')return `<div class="mz-evstato"><div><span class="t-label">Prenotato</span><b>Consegna ${DD(E.dal)}${E.dal===t?' · oggi':''}</b></div><button class="btn sm" data-carico>${ico('box')}Carico e uscita</button></div>`;
+ if(E.stato==='uscito')return `<div class="mz-evstato on"><div><span class="t-label">Uscito</span><b>Ritiro ${DD(E.al)}${E.al<t?' · in ritardo':E.al===t?' · oggi':''}</b></div><button class="btn sm" data-rientro>${ico('swap')}Rientro</button></div>`;
+ return `<div class="mz-evstato off"><div><span class="t-label">${STE[E.stato]}</span><b>${periodo(E)}</b></div></div>`}
+function evSheet(){const nuovo=!E.id,ro=E.stato==='rientrato'||E.stato==='annullato',dt=(id,v)=>`<input class="inp" type="date" id="${id}" value="${v}" style="color-scheme:dark"${ro?' disabled':''}>`;
+ const body=(nuovo?'':evStato())+
+ fld('Cliente',`<input class="inp" type="text" id="enome" value="${esc(E.nome)}" placeholder="Nome e cognome o azienda" autocomplete="off"${ro?' disabled':''}>`)+`<div id="ecli">${evCli()}</div>`+
+ `<div class="bop-two" style="margin-bottom:18px">${fld('Telefono <span class="opt">facoltativo</span>',`<input class="inp" type="tel" id="etel" value="${esc(E.tel)}" inputmode="tel"${ro?' disabled':''}>`)}${E.tel?`<a class="btn ghost mz-chiama" href="${telLink(E.tel)}">Chiama</a>`:'<span></span>'}</div>`+
+ fld('Luogo',inp('eluogo',E.luogo,'Es. Tenuta San Salvatore, Paestum',ro?'disabled':''))+
  `<div class="bop-two" style="margin-bottom:18px">${fld('Consegna',dt('edal',E.dal))}${fld('Ritiro',dt('eal',E.al))}</div>`+
- (nuovo?'':`<div class="bop-field"><span class="t-label">A che punto è</span><div class="bop-chips" style="margin-bottom:0">${['prenotato','uscito','rientrato'].map(s=>`<button class="bop-chip ${E.stato===s?'on':''}" data-est="${s}">${STE[s]}</button>`).join('')}</div><p class="mz-hint">Prenotato e Uscito tengono bloccati i pezzi; Rientrato li libera.</p></div>`)+
  sec('Cosa serve')+`<div id="erighe">${evRighe()}</div>`+
- `<input class="inp" id="eq" type="search" placeholder="Aggiungi un articolo: cerca per nome o codice" value="${esc(E.q)}" autocomplete="off" style="margin-top:12px"><div id="eris">${evRis()}</div>`+
- `<div style="height:14px"></div>`+fld('Note <span class="opt">facoltativo</span>',inp('enote',E.note,'Es. consegna entro le 10, scarico dal retro'))+
- `<button class="btn wide" id="esave">${nuovo?'Prenota i pezzi':'Salva l\'evento'}</button>`+
- (nuovo||E.stato==='annullato'?'':`<button class="btn wide ghost" data-eann style="margin-top:10px">${E.ann?'Tocca di nuovo per annullare l\'evento':'Annulla evento'}</button>`);
+ (evModifica()?`<input class="inp" id="eq" type="search" placeholder="Aggiungi un articolo: cerca per nome o codice" value="${esc(E.q)}" autocomplete="off" style="margin-top:12px"><div id="eris">${evRis()}</div>`:'')+
+ `<div style="height:14px"></div>`+fld('Note <span class="opt">facoltativo</span>',inp('enote',E.note,'Es. consegna entro le 10, scarico dal retro',ro?'disabled':''))+
+ (E.stato==='prenotato'&&!nuovo?`<button class="mz-lnk mz-annulla" data-eann>${E.ann?'Tocca di nuovo per annullare l\'evento':'Annulla evento'}</button>`:'')+
+ (ro?'':`<div class="sh-act"><button class="btn wide" id="esave">${nuovo?'Prenota i pezzi':'Salva'}</button></div>`);
  sheet(nuovo?'Nuovo evento':'Evento · '+periodo(E),nuovo?'Prenota i pezzi':esc(E.nome),body)}
 function evAgg(){const a=document.getElementById('erighe');if(a)a.innerHTML=evRighe();const b=document.getElementById('eris');if(b)b.innerHTML=evRis()}
-async function evSalva(stato){
- const ev={id:E.id||'',nome:E.nome,luogo:E.luogo,dal:E.dal,al:E.al&&E.al>=E.dal?E.al:E.dal,note:E.note,stato:stato||E.stato,utente:ME.email,righe:E.righe.filter(r=>r.q>0).map(r=>({articolo_id:r.art,quantita:r.q}))};
- if(!ev.nome.trim())return toast('Scrivi il nome del cliente o dell\'evento',true);
- if(!ev.righe.length&&ev.stato!=='annullato')return toast('Aggiungi almeno un articolo',true);
+function evDati(stato){return {id:E.id||'',nome:E.nome,telefono:E.tel,luogo:E.luogo,dal:E.dal,al:E.al&&E.al>=E.dal?E.al:E.dal,note:E.note,stato:stato||E.stato,utente:ME.email,
+ ...(evModifica()?{righe:E.righe.filter(r=>r.q>0).map(r=>({articolo_id:r.art,quantita:r.q}))}:{})}}
+async function evSalva(stato){const ev=evDati(stato);
+ if(!ev.nome.trim())return toast('Scrivi il nome del cliente',true);
+ if(ev.righe&&!ev.righe.length&&ev.stato!=='annullato')return toast('Aggiungi almeno un articolo',true);
  const b=document.getElementById('esave');if(b)b.disabled=true;
- await salva(async()=>must(await sb.rpc('mz_salva_evento',{ev})),stato==='annullato'?'Evento annullato: pezzi di nuovo liberi':E.id?'Evento salvato':'Pezzi prenotati per '+ev.nome.trim())}
+ await salva(async()=>{E.id=must(await sb.rpc('mz_salva_evento',{ev}))},stato==='annullato'?'Evento annullato: pezzi di nuovo liberi':E.id?'Evento salvato':'Pezzi prenotati per '+ev.nome.trim())}
+
+/* ---------- carico: cosa prendere e da dove, con le spunte; poi l'uscita di tutto in un colpo ---------- */
+// da quali magazzini prendere q unità: prima dove ce ne sono di più
+function alloca(it,q){const out=[];let resta=q;
+ for(const m of [...MAG].sort((a,b)=>qIn(it,b.id)-qIn(it,a.id))){if(resta<=0)break;const n=Math.min(qIn(it,m.id),resta);if(n<=0)continue;
+  out.push({m:m.id,n,units:it.t==='pezzo'?it.p.filter(p=>p.mag===m.id).slice(0,n):[]});resta-=n}
+ return {out,manca:resta}}
+const CK=id=>'gx-carico-'+id;
+function spunte(){try{return JSON.parse(localStorage.getItem(CK(E.id))||'{}')}catch{return {}}}
+function caricoSheet(){if(!E.id)return;const sp=spunte(),righe=E.righe.filter(r=>r.q>0&&ITid(r.art));
+ const fatte=righe.filter(r=>sp[r.art]).length,manca=righe.some(r=>alloca(ITid(r.art),r.q).manca>0);
+ const body=`<p class="mz-hint" style="margin:0 0 14px">Spunta ogni articolo quando è sul furgone. A fine carico conferma l'uscita: tutti i pezzi passano a noleggio, legati a questo evento.</p>
+ <div class="mz-carico">${righe.map(r=>{const it=ITid(r.art),a=alloca(it,r.q),on=!!sp[r.art];
+  return `<button class="mz-ck-row${on?' on':''}${a.manca?' ko':''}" data-spunta="${r.art}" aria-pressed="${on}"><span class="mz-ck">${on?ico('check'):''}</span><span class="body"><b>${esc(it.n)}</b>
+  ${a.out.map(x=>`<span class="sub">${esc(M(x.m).nome)} · ${x.n} ${UN(it)}${it.t==='cassa'?' ('+fmt(x.n*it.pc)+' pz)':''}${it.t==='pezzo'?' · '+x.units.map(p=>esc(p.n)).join(', '):''}${it.t!=='pezzo'&&it.pos[x.m]?' · '+esc(it.pos[x.m]):''}</span>`).join('')}
+  ${a.manca?`<span class="sub mz-ko">In magazzino ne mancano ${a.manca}: sono fuori o in manutenzione</span>`:''}</span><span class="mz-q">${r.q}<small>${UN(it)}</small></span></button>`}).join('')}</div>`+
+ `<div class="sh-act"><button class="btn ghost sm" data-stampa-carico>Stampa</button><button class="btn wide" id="esci-ok"${manca?' disabled':''}>${manca?'Mancano pezzi in magazzino':fatte<righe.length?`Conferma uscita · ${fatte} di ${righe.length} spuntati`:'Conferma uscita'}</button></div>`;
+ sheet('Carico · consegna '+DD(E.dal),esc(E.nome),body)}
+function stampaCarico(){const righe=E.righe.filter(r=>r.q>0&&ITid(r.art));const w=window.open('','_blank');if(!w)return toast('Consenti le finestre per stampare',true);
+ w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Carico ${esc(E.nome)}</title><style>body{font-family:Jost,Arial,sans-serif;color:#111;margin:14mm}h1{font:600 20pt 'Josefin Sans',Arial;letter-spacing:.04em;margin:0}p{margin:4px 0 14px}table{width:100%;border-collapse:collapse}td,th{border-bottom:.3mm solid #999;padding:7px 4px;text-align:left;vertical-align:top;font-size:11pt}th{font-size:8pt;letter-spacing:.2em;text-transform:uppercase}td.c{width:9mm}td.c i{display:inline-block;width:5mm;height:5mm;border:.4mm solid #111}</style></head><body>
+ <h1>${esc(E.nome)}</h1><p>${esc(E.luogo||'')} · consegna ${DD(E.dal)} · ritiro ${DD(E.al)}${E.tel?' · '+esc(E.tel):''}</p><table><tr><th></th><th>Articolo</th><th>Quanti</th><th>Da dove</th></tr>${
+ righe.map(r=>{const it=ITid(r.art),a=alloca(it,r.q);return `<tr><td class="c"><i></i></td><td>${esc(it.n)}<br><small>${esc(it.c)}</small></td><td>${r.q} ${UN(it)}</td><td>${a.out.map(x=>esc(M(x.m).nome)+' · '+x.n+(it.pos[x.m]?' · '+esc(it.pos[x.m]):'')+(x.units.length?' · '+x.units.map(p=>esc(p.n)).join(', '):'')).join('<br>')}${a.manca?'<br><b>Mancano '+a.manca+'</b>':''}</td></tr>`}).join('')}</table>
+ <script>onload=()=>print()<\/script></body></html>`);w.document.close()}
+async function confermaUscita(){const righe=E.righe.filter(r=>r.q>0&&ITid(r.art)),eid=E.id;
+ await salva(async()=>{BATCH=[];try{
+  for(const r of righe){const it=ITid(r.art),a=alloca(it,r.q);if(a.manca)throw new Error(it.n+': in magazzino ne mancano '+a.manca);
+   for(const x of a.out){await registra({k:'nol',art:it.id,da:x.m,a:'nol',n:x.n,units:x.units.map(p=>p.id),gruppo:eid,cliente:E.nome,rientro:E.al});
+    for(const p of x.units)spostaUnita(p.id,LID('nol'),E.nome)}}
+  const ops=BATCH;BATCH=null;must(await sb.rpc('mz_esegui',{ops}));
+ }finally{BATCH=null}
+  must(await sb.rpc('mz_salva_evento',{ev:evDati('uscito')}));E.stato='uscito';try{localStorage.removeItem(CK(eid))}catch{}
+ },'Uscita registrata: '+E.nome)}
+
+/* ---------- rientro: tutto quello che è uscito con l'evento torna insieme, con il controllo ---------- */
+const R={};
+async function rientroSheet(){if(!E.id)return;sheet('Rientro · '+esc(E.nome),'Un momento…','<i class="sk row"></i>');
+ let mv;try{mv=must(await sb.from('movimenti').select('articolo_id,quantita,causale_id,da_luogo_id,movimenti_unita(unita_id)').eq('gruppo_id',E.id))}catch(e){return toast('Non riesco a leggere l\'uscita: '+e.message,true)}
+ const k=id=>(CAU.find(c=>c.uuid===id)||{}).id,per={};
+ for(const m of mv){const it=ITid(m.articolo_id);if(!it)continue;const x=per[it.id]||(per[it.id]={it,fuori:0,units:new Set(),da:null});
+  const us=(m.movimenti_unita||[]).map(u=>u.unita_id);
+  if(k(m.causale_id)==='nol'){x.fuori+=m.quantita;us.forEach(u=>x.units.add(u));if(!x.da)x.da=UID(m.da_luogo_id)}
+  else{x.fuori-=m.quantita;us.forEach(u=>x.units.delete(u))}}
+ R.righe=Object.values(per).filter(x=>x.fuori>0).map(x=>({...x,units:x.it.t==='pezzo'?x.it.p.filter(p=>x.units.has(p.id)&&p.mag==='nol'):[],dn:0,mn:0,es:{}}));
+ R.dest=(R.righe[0]&&isM(R.righe[0].da)?R.righe[0].da:MAG[0]?.id);rientroDraw()}
+function rientroDraw(){const st=(i,f,v,max,lab)=>`<div class="bop-step"><span class="lab">${lab}</span><div class="ctl"><button data-rq="${i}:${f}:-1" aria-label="Meno" ${v<=0?'disabled':''}>${ico('minus')}</button><span class="mz-num">${v}</span><button data-rq="${i}:${f}:1" aria-label="Più" ${v>=max?'disabled':''}>${ico('plus')}</button></div></div>`;
+ const body=!R.righe.length?empty('Niente da far rientrare','Tutto quello che era uscito con questo evento è già tornato.')+`<div class="sh-act"><button class="btn wide" data-rfine>Segna l'evento come rientrato</button></div>`:
+ fld('Tornano in',`<select class="inp" id="rdest">${MAG.map(m=>`<option value="${m.id}" ${m.id===R.dest?'selected':''}>${esc(m.nome)}</option>`).join('')}</select>`)+
+ `<p class="mz-hint" style="margin:-6px 0 16px">Di base torna tutto integro: segna solo i pezzi danneggiati (vanno in manutenzione) o mancanti.</p>`+
+ R.righe.map((x,i)=>{const it=x.it;
+  if(it.t==='pezzo')return `<div class="bop-card mz-rows" style="margin-bottom:12px"><div class="mz-mrow"><b>${esc(it.n)}</b></div>${x.units.map(p=>`<div class="mz-mrow"><div><b>${esc(p.n)}</b></div><select class="inp" data-rpz="${i}:${p.id}" style="width:auto;min-height:44px">${[['ok','Integro'],['man','Danneggiato'],['sma','Mancante']].map(([v,l])=>`<option value="${v}" ${(x.es[p.id]||'ok')===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div>`;
+  const ok=x.fuori-x.dn-x.mn;
+  return `<div class="bop-card" style="padding-block:4px;margin-bottom:12px"><div class="mz-mrow" style="padding:12px 0 4px"><b>${esc(it.n)}</b><span class="mz-q">${ok}<small>integri su ${x.fuori}</small></span></div>${st(i,'dn',x.dn,x.fuori-x.mn,'Danneggiati')}${st(i,'mn',x.mn,x.fuori-x.dn,'Mancanti')}</div>`}).join('')+
+ `<div class="sh-act"><button class="btn wide" id="rok">Conferma rientro</button></div>`;
+ sheet('Rientro · ritiro '+DD(E.al),esc(E.nome),body)}
+async function confermaRientro(){const eid=E.id,dest=R.dest;
+ await salva(async()=>{BATCH=[];try{const g=eid;
+  for(const x of R.righe){const it=x.it;
+   if(it.t==='pezzo'){const gr={ok:[],man:[],sma:[]};x.units.forEach(p=>gr[x.es[p.id]||'ok'].push(p));
+    const to={ok:[dest,'rie',''],man:['man','man','Danneggiato al rientro'],sma:['sma','sma','Mancante al rientro']};
+    for(const e of ['ok','man','sma']){if(!gr[e].length)continue;const[a,k,ub]=to[e];
+     await registra({k,art:it.id,da:'nol',a,n:gr[e].length,units:gr[e].map(p=>p.id),gruppo:g,nota:e==='ok'?null:ub+' · '+E.nome});for(const p of gr[e])spostaUnita(p.id,LID(a),ub)}}
+   else{const ok=x.fuori-x.dn-x.mn;
+    if(ok)await registra({k:'rie',art:it.id,da:'nol',a:dest,n:ok,gruppo:g});
+    if(x.dn){await registra({k:'man',art:it.id,da:'nol',a:'man',n:x.dn,gruppo:g,nota:'Danneggiati al rientro · '+E.nome});await posiziona(it,'man','Danneggiati al rientro · '+E.nome)}
+    if(x.mn){await registra({k:'sma',art:it.id,da:'nol',a:'sma',n:x.mn,gruppo:g,nota:'Mancanti al rientro · '+E.nome});await posiziona(it,'sma','Mancanti al rientro · '+E.nome)}}}
+  const ops=BATCH;BATCH=null;if(ops.length)must(await sb.rpc('mz_esegui',{ops}));
+ }finally{BATCH=null}
+  must(await sb.rpc('mz_salva_evento',{ev:evDati('rientrato')}));E.stato='rientrato';
+ },'Rientro registrato: '+E.nome)}
+
+/* ---------- da sistemare: i pezzi in manutenzione, uno alla volta ---------- */
+const FX={dest:null,n:{}};
+function fixSheet(){const l=ITEMS.filter(i=>qIn(i,'man')>0);if(!FX.dest||!isM(FX.dest))FX.dest=MAG[0]?.id;
+ const body=!l.length?empty('Niente da sistemare','Quando un pezzo torna danneggiato compare qui.'):
+ fld('Quando sono a posto tornano in',`<select class="inp" id="fxdest">${MAG.map(m=>`<option value="${m.id}" ${m.id===FX.dest?'selected':''}>${esc(m.nome)}</option>`).join('')}</select>`)+
+ `<div class="bop-list">${l.map(it=>{
+  if(it.t==='pezzo')return it.p.filter(p=>p.mag==='man').map(p=>`<div class="bop-row mz-fix"><div class="body"><span class="name">${esc(it.n)} · ${esc(p.n)}</span><span class="sub2">${esc(p.pos||'Cosa va fatto non è segnato')}</span><div class="mz-fix-act"><button class="btn sm" data-fx="ok:${it.c}:${p.id}">Sistemato</button><button class="btn sm ghost" data-fx="dis:${it.c}:${p.id}">Da buttare</button></div></div></div>`).join('');
+  const tot=qIn(it,'man'),n=Math.min(FX.n[it.c]||tot,tot);
+  return `<div class="bop-row mz-fix"><div class="body"><span class="name">${esc(it.n)}</span><span class="sub2">${esc(it.pos.man||'Cosa va fatto non è segnato')}</span>
+  <div class="mz-fix-act"><div class="ctl mz-mini"><button data-fxn="${it.c}:-1" aria-label="Meno" ${n<=1?'disabled':''}>${ico('minus')}</button><span class="mz-num">${n}</span><button data-fxn="${it.c}:1" aria-label="Più" ${n>=tot?'disabled':''}>${ico('plus')}</button></div><span class="mz-hint">su ${tot} ${UN(it)}</span></div>
+  <div class="mz-fix-act"><button class="btn sm" data-fx="ok:${it.c}:">Sistemati</button><button class="btn sm ghost" data-fx="dis:${it.c}:">Da buttare</button></div></div></div>`}).join('')}</div>`;
+ sheet('Manutenzione','Da sistemare',body)}
+async function fixFatto(cosa,c,uid){const it=I(c);if(!it)return;const pz=it.t==='pezzo',n=pz?1:Math.min(FX.n[c]||qIn(it,'man'),qIn(it,'man'));
+ if(cosa==='dis'&&!DIS)return toast('Manca il luogo "Dismessi" nel database',true);
+ const a=cosa==='ok'?FX.dest:'dis',k=cosa==='ok'?'rie':'dis';
+ await salva(async()=>{BATCH=[];try{
+  await registra({k,art:it.id,da:'man',a,n,units:pz?[uid]:[],nota:cosa==='ok'?'Sistemato':'Non recuperabile'});
+  if(pz)spostaUnita(uid,LID(a),'');
+  const ops=BATCH;BATCH=null;must(await sb.rpc('mz_esegui',{ops}))}finally{BATCH=null}
+  delete FX.n[c]},cosa==='ok'?`${it.n}: di nuovo in ${M(FX.dest).nome}`:`${it.n}: tolto dall'inventario`,fixSheet)}
+
+/* ---------- clienti del noleggio ---------- */
+const CE={};
+function cliSheet(id){const c=CLI.find(x=>x.id===id);if(!c)return;Object.assign(CE,{id:c.id,nome:c.nome,tel:c.tel||'',ind:c.ind||'',note:c.note||''});
+ const ev=EVE.filter(e=>e.cliente===c.id).sort((a,b)=>a.dal<b.dal?1:-1);
+ sheet('Cliente',esc(c.nome),fld('Nome',inp('cnome',CE.nome,''))+`<div class="bop-two" style="margin-bottom:18px">${fld('Telefono',`<input class="inp" type="tel" id="ctel" value="${esc(CE.tel)}" inputmode="tel">`)}${CE.tel?`<a class="btn ghost mz-chiama" href="${telLink(CE.tel)}">Chiama</a>`:'<span></span>'}</div>`+
+  fld('Indirizzo',inp('cind',CE.ind,'Es. Via del Mare 1, Paestum'))+fld('Note <span class="opt">facoltativo</span>',inp('cnote',CE.note,''))+
+  (ev.length?sec('Eventi')+`<div class="bop-list">${ev.map(evRow).join('')}</div>`:'')+
+  `<div class="sh-act"><button class="btn ghost sm" data-cev="${c.id}">+ Evento</button><button class="btn wide" data-csave>Salva</button></div>`)}
 
 function cod(){return `<button class="mz-lnk" data-go="ges" style="margin:-6px 0 8px">‹ Gestione</button>`+head('Come si codifica','Tre livelli')+`<p class="mz-intro">Non tutto va codificato allo stesso modo: più un pezzo vale, più lo seguiamo da vicino.</p>
  <div class="mz-lvl">
@@ -170,6 +283,7 @@ function ges(){
  `<div class="bop-card mz-rows">${MAG.map(m=>`<div class="mz-mrow"><div><b>${dot(m.c)}${esc(m.nome)}</b><em>${plur(ITEMS.filter(i=>qIn(i,m.id)>0).length,'articolo','articoli')}</em></div><button class="btn sm ghost" data-ren="mag:${m.id}">Rinomina</button></div>`).join('')}</div>`+
  sec('Articoli','<button data-add="art">+ Nuovo articolo</button>')+
  `<div class="bop-card"><p class="muted">${plur(ITEMS.length,'articolo','articoli')} in catalogo. Il codice si crea da solo dalla categoria e dal nome, e le quantità iniziali entrano come movimento di carico.</p></div>`+
+ sec('Clienti del noleggio')+(CLI.length?`<div class="bop-list">${CLI.map(c=>{const n=EVE.filter(e=>e.cliente===c.id).length;return `<button class="bop-row" data-cli="${c.id}"><div class="body"><span class="name">${esc(c.nome)}</span><span class="sub2">${[c.tel,c.ind].filter(Boolean).map(esc).join(' · ')||'Nessun recapito'}</span></div><div class="mz-q">${n}<small>${n===1?'evento':'eventi'}</small></div></button>`}).join('')}</div>`:`<div class="bop-card"><p class="muted">Si salvano da soli quando prepari un evento: la volta dopo basta scrivere le prime lettere.</p></div>`)+
  sec('Categorie','<button data-add="cat">+ Aggiungi</button>')+
  `<div class="bop-card"><div class="mz-ex">${CAT.map(c=>`<span class="mz-code">${esc(SIG[c])} · ${esc(c)}</span>`).join('')}</div></div>`+
  sec('Causali di movimento')+
@@ -223,7 +337,7 @@ async function saveArt(){const c=code();if(!G.nome.trim())return toast('Scrivi i
  },`${G.nome.trim()} creato: ${c}`)}
 
 async function exportSheet(){
- const nomi=['luoghi','categorie','articoli','unita','ubicazioni','causali','movimenti','movimenti_unita','mz_eventi','mz_eventi_righe'],tabelle={};
+ const nomi=['luoghi','categorie','articoli','unita','ubicazioni','causali','movimenti','movimenti_unita','mz_eventi','mz_eventi_righe','mz_clienti'],tabelle={};
  try{for(const t of nomi)tabelle[t]=must(await sb.from(t).select('*'))}catch(e){return toast('Errore: '+e.message,true)}
  const d={app:'Boffa Gestionale',modulo:'magazzino',esportato_il:new Date().toISOString(),tabelle};
  const blob=new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),a=document.createElement('a');
@@ -273,7 +387,7 @@ function detail(c,editing){const it=I(c);
  sheet(esc(it.cat)+' · '+LV[it.t],esc(it.n),body);if(editing)document.getElementById('pos')?.focus()}
 
 const FROM={tra:id=>isM(id),nol:id=>isM(id),rie:id=>!isM(id),man:id=>id!=='man'&&id!=='sma',sma:id=>id!=='sma'};
-const VISIBILI=['tra','nol','rie','man','sma'];
+const VISIBILI=['tra','rie','man','sma']; // l'uscita a noleggio si fa dall'evento (Eventi › Carico e uscita)
 const KN=id=>(CAU.find(k=>k.id===id)||{n:id}).n;
 const F={k:'tra',es:{}};
 const D=d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'});
@@ -385,7 +499,7 @@ document.addEventListener('click',e=>{
  if(t.id==='bg'&&e.target===t)return close();
  if(t.matches('[data-close]'))return close();
  if(t.dataset.moduli!==undefined)return menuModuli(t);
- if(t.dataset.mod){if(t.dataset.mod==='/magazzino/'){if(mm)mm.remove();return}return location.href=t.dataset.mod}
+ if(t.dataset.mod){if(t.dataset.mod==='/magazzino/'){if(mm)mm.remove();return}if(mm)mm.remove();root.classList.add('gx-esce');return location.href=t.dataset.mod}
  if(t.dataset.ritardi!==undefined)return ritardiSheet();
  if(t.dataset.v)return go(t.dataset.v);
  if(t.dataset.go){close();return go(t.dataset.go)}
@@ -399,9 +513,23 @@ document.addEventListener('click',e=>{
  if(t.dataset.ev){close();return evApri(t.dataset.ev)}
  if(t.dataset.eq){const[i,d]=t.dataset.eq.split(':').map(Number);const r=E.righe[i];r.q=Math.max(0,r.q+d);if(!r.q)E.righe.splice(i,1);return evAgg()}
  if(t.dataset.eadd){E.righe.push({art:t.dataset.eadd,q:1});E.q='';const q=document.getElementById('eq');if(q)q.value='';return evAgg()}
- if(t.dataset.est){E.stato=t.dataset.est;return evSheet()}
  if(t.id==='esave'&&!t.disabled)return evSalva();
  if(t.hasAttribute('data-eann')){if(!E.ann){E.ann=true;return evSheet()}return evSalva('annullato')}
+ if(t.dataset.ecli){const c=CLI.find(x=>x.id===t.dataset.ecli);if(c){E.nome=c.nome;if(c.tel)E.tel=c.tel;if(!E.luogo&&c.ind)E.luogo=c.ind;E.cliOk=true;evSheet();E.cliOk=false}return}
+ if(t.hasAttribute('data-carico'))return caricoSheet();
+ if(t.dataset.spunta){const sp=spunte();sp[t.dataset.spunta]=!sp[t.dataset.spunta];try{localStorage.setItem(CK(E.id),JSON.stringify(sp))}catch{}return caricoSheet()}
+ if(t.hasAttribute('data-stampa-carico'))return stampaCarico();
+ if(t.id==='esci-ok'&&!t.disabled){const sp=spunte(),tutte=E.righe.filter(r=>r.q>0).every(r=>sp[r.art]);if(!tutte&&!t.dataset.sicuro){t.dataset.sicuro='1';t.textContent='Non hai spuntato tutto: tocca di nuovo per confermare';return}t.disabled=true;return confermaUscita()}
+ if(t.hasAttribute('data-rientro'))return rientroSheet();
+ if(t.dataset.rq){const[i,f,d]=t.dataset.rq.split(':');const x=R.righe[+i];x[f]=Math.max(0,x[f]+(+d));return rientroDraw()}
+ if(t.id==='rok'&&!t.disabled){t.disabled=true;return confermaRientro()}
+ if(t.hasAttribute('data-rfine'))return salva(async()=>{must(await sb.rpc('mz_salva_evento',{ev:evDati('rientrato')}))},'Evento chiuso');
+ if(t.hasAttribute('data-fix'))return fixSheet();
+ if(t.dataset.fxn){const[c,d]=t.dataset.fxn.split(':');const it=I(c),tot=qIn(it,'man');FX.n[c]=Math.max(1,Math.min(tot,(FX.n[c]||tot)+(+d)));return fixSheet()}
+ if(t.dataset.fx){t.disabled=true;const[a,c,u]=t.dataset.fx.split(':');return fixFatto(a,c,u)}
+ if(t.dataset.cli)return cliSheet(t.dataset.cli);
+ if(t.dataset.cev){const c=CLI.find(x=>x.id===t.dataset.cev);close();evApri(null);Object.assign(E,{nome:c.nome,tel:c.tel,luogo:c.ind});return evSheet()}
+ if(t.hasAttribute('data-csave')){if(!CE.nome.trim())return toast('Scrivi il nome',true);return salva(async()=>must(await sb.from('mz_clienti').update({nome:CE.nome.trim(),telefono:CE.tel.trim()||null,indirizzo:CE.ind.trim()||null,note:CE.note.trim()||null}).eq('id',CE.id)),'Cliente salvato')}
  if(t.hasAttribute('data-nogiorno')){S.giorno='';return render()}
  if(t.hasAttribute('data-scan'))return scan();
  if(t.dataset.editpos)return detail(ovq('[data-move]').dataset.move,t.dataset.editpos);
@@ -434,6 +562,9 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='edal'||t.id==='eal'){E[t.id.slice(1)]=t.value;if(t.id==='edal'&&(!E.al||E.al<E.dal)){E.al=E.dal;const a=document.getElementById('eal');if(a)a.value=E.al}return setTimeout(evAgg,0)}
  if(t.dataset.eqi!==undefined){const r=E.righe[+t.dataset.eqi];r.q=Math.max(0,+t.value||0);if(!r.q)E.righe.splice(+t.dataset.eqi,1);return setTimeout(evAgg,0)}
  if(t.id==='fgiorno'){S.giorno=t.value;return render()}
+ if(t.id==='rdest')R.dest=t.value;
+ if(t.dataset.rpz){const[i,u]=t.dataset.rpz.split(':');R.righe[+i].es[u]=t.value}
+ if(t.id==='fxdest')FX.dest=t.value;
  if(t.dataset.cau){const k=CAU.find(x=>x.id===t.dataset.cau),on=t.checked;return salva(async()=>must(await sb.from('causali').update({attiva:on}).eq('id',k.uuid)),on?'Causale attivata':'Causale spenta')}
  if(t.id==='gc'){G.cat=t.value;return artSheet()}
  if(t.id==='gct'){G.ct=t.value;return artSheet()}
@@ -443,7 +574,9 @@ document.addEventListener('input',e=>{const t=e.target;
  if(['n','dn','mn'].includes(t.id)){F[t.id]=+t.value||0;check()}
  if(t.id==='fpos')F.pos=t.value;
  if(t.id==='fdoc')F.doc=t.value;
- if(t.id==='enome')E.nome=t.value;if(t.id==='eluogo')E.luogo=t.value;if(t.id==='enote')E.note=t.value;
+ if(t.id==='enome'){E.nome=t.value;const b=document.getElementById('ecli');if(b)b.innerHTML=evCli()}
+ if(t.id==='etel')E.tel=t.value;
+ if(t.id==='cnome')CE.nome=t.value;if(t.id==='ctel')CE.tel=t.value;if(t.id==='cind')CE.ind=t.value;if(t.id==='cnote')CE.note=t.value;if(t.id==='eluogo')E.luogo=t.value;if(t.id==='enote')E.note=t.value;
  if(t.id==='eq'){E.q=t.value;const b=document.getElementById('eris');if(b)b.innerHTML=evRis()}
  if(t.id==='fcl'){F.cl=t.value;check()}
  if(t.id==='gn'||t.id==='gs'){if(t.id==='gn')G.nome=t.value;else G.sg=t.value.toUpperCase().replace(/[^A-Z]/g,'');const gs=document.getElementById('gs');if(gs)gs.placeholder=sigN(G.nome);document.getElementById('gcode').textContent=code();document.getElementById('gdup').textContent=ITEMS.some(i=>i.c===code())?'già usato, cambia la sigla':''}
@@ -469,7 +602,8 @@ async function load(){
   sb.from('causali').select('*').order('ordine'),
   sb.from('giacenze').select('*'),
   sb.from('movimenti').select('*,movimenti_unita(unita_id)').order('data',{ascending:false}).limit(300),
-  sb.from('mz_eventi').select('*,mz_eventi_righe(articolo_id,quantita)').gte('al',new Date(Date.now()-90*864e5).toISOString().slice(0,10)).order('dal')]);
+  sb.from('mz_eventi').select('*,mz_eventi_righe(articolo_id,quantita)').gte('al',new Date(Date.now()-90*864e5).toISOString().slice(0,10)).order('dal'),
+  sb.from('mz_clienti').select('*').order('nome')]);
  const raw=q.map(must),js=JSON.stringify(raw);load.t=Date.now();
  if(js===load.ultimo)return false; // niente di nuovo: non si ridisegna
  load.ultimo=js;try{localStorage.setItem(MK,js)}catch{}
@@ -477,8 +611,9 @@ async function load(){
 /* l'ultima copia salvata su questo dispositivo: la pagina si apre subito e poi si aggiorna */
 function daCopia(){try{const js=localStorage.getItem(MK);if(!js)return false;load.ultimo=js;build(JSON.parse(js));return true}catch{return false}}
 function build(raw){
- const [lu,ca,ar,un,ub,cau,gi,mv,ev=[]]=raw;
- EVE=ev.map(e=>({id:e.id,nome:e.nome,luogo:e.luogo,dal:e.dal,al:e.al,note:e.note,stato:e.stato,righe:(e.mz_eventi_righe||[]).map(r=>({art:r.articolo_id,q:r.quantita}))}));
+ const [lu,ca,ar,un,ub,cau,gi,mv,ev=[],cl=[]]=raw;
+ CLI=cl.map(c=>({id:c.id,nome:c.nome,tel:c.telefono||'',ind:c.indirizzo||'',note:c.note||''}));
+ EVE=ev.map(e=>({id:e.id,nome:e.nome,luogo:e.luogo,dal:e.dal,al:e.al,note:e.note,stato:e.stato,tel:e.telefono||'',cliente:e.cliente_id,righe:(e.mz_eventi_righe||[]).map(r=>({art:r.articolo_id,q:r.quantita}))}));
  LUO={};lu.forEach(l=>LUO[l.id]=l);
  MAG=lu.filter(l=>l.tipo==='magazzino'&&l.attivo).map((l,i)=>({id:l.id,nome:l.nome,luogo:'Magazzino',c:PAL[i%PAL.length]}));
  ST=lu.filter(l=>TIPO2ST[l.tipo]).map(l=>{const k=TIPO2ST[l.tipo];return {id:k,uuid:l.id,nome:l.nome,c:STDEF[k].c}});
@@ -528,7 +663,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=2734b3af69']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=8cd8069f50']);
  // aperto da un'etichetta: si va subito all'articolo
  const qe=new URLSearchParams(location.search).get('ev');if(qe){history.replaceState(null,'',location.pathname);S.v='eve';render();if(EVE.some(e=>e.id===qe))evApri(qe)}
  const qa=new URLSearchParams(location.search).get('a');if(qa){history.replaceState(null,'',location.pathname);const it=daCodice(qa);if(it)detail(it.c);else toast('Codice non trovato: '+qa,true)}

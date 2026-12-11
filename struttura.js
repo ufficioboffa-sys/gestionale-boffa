@@ -11,7 +11,7 @@
   function avvia(cfg) {
     window.BOP = { mode: 'dir', k: k, rest: REST, eventi: cfg.eventi, ruoli: cfg.ruoli, maxTurni: cfg.maxTurni, oggi: '',
       logo: '/assets/logo-riga-bianco.svg', vapid: cfg.vapid, sw: '/sw.js', struttura: { nome: '' } };
-    var s = document.createElement('script'); s.src = '/ordini/app.min.js?v=2734b3af69'; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/ordini/app.min.js?v=8cd8069f50'; document.body.appendChild(s);
   }
   // impostazioni: si apre subito con l'ultima copia, intanto si scarica quella nuova
   var CK = 'gx-cache-config', salvata = null;
