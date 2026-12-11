@@ -767,13 +767,12 @@
 		if (!L.length) { add(wrap, h('div', { style: 'margin-top:16px' }, empty('Nessun servizio', 'Nessun ordine in ' + monthLabel(S.mese).toLowerCase() + '.'))); return wrap; }
 
 		if (OWNER && !S.rStr) {
-			add(wrap, sec('Per struttura'));
-			var rows = strs.map(function (s) {
-				var x = all.filter(function (o) { return o.strutturaId === s.id; }); if (!x.length) return null;
-				return [s.nome, x.length, x.reduce(function (a, o) { return a + o.turni.length; }, 0), x.reduce(function (a, o) { return a + o.unita; }, 0)];
-			}).filter(Boolean);
-			add(wrap, h('div', { class: 'bop-card bop-scroll' }, table(['Struttura', 'Ordini', 'Turni', 'Unità'], rows,
-				['Totale', tot.ord, tot.turni, tot.pers])));
+			/* per la fattura: per ogni struttura servizi, unità, presenti e ore (quelle reali se il servizio è chiuso, altrimenti le previste) */
+			var fx = fatturaMese(all, strs);
+			add(wrap, sec('Per la fattura', isAdm() ? h('button', { onclick: function () { scaricaFattura(fx); } }, 'Excel') : null));
+			add(wrap, h('div', { class: 'bop-card bop-scroll' }, table(['Struttura', 'Servizi', 'Unità', 'Presenti', 'Ore'], fx.righe.map(function (r) { return [r.nome, r.servizi, r.unita, r.presenti || '–', r.ore ? fmtOre(r.ore) : '–']; }),
+				['Totale', fx.tot.servizi, fx.tot.unita, fx.tot.presenti || '–', fx.tot.ore ? fmtOre(fx.tot.ore) : '–'])));
+			if (fx.aperti) add(wrap, h('p', { class: 'soft', style: 'font-size:13.5px;margin:-6px 0 18px', text: plur(fx.aperti, 'servizio non ancora chiuso', 'servizi non ancora chiusi') + ': per questi contano le ore previste, dove ci sono.' }));
 		}
 		add(wrap, sec('Per giorno'));
 		var drows = L.map(function (o) {
@@ -787,6 +786,35 @@
 			copy(txt, 'Riepilogo copiato');
 		} }, ico('copy'), 'Copia riepilogo')));
 		return wrap;
+	}
+	function oreFattura(o) { return o.chiusura ? oreReali(o) : oreOrdine(o); }
+	function fatturaMese(all, strs) {
+		var tot = { servizi: 0, unita: 0, presenti: 0, ore: 0 }, aperti = 0;
+		var nomi = {}; strs.forEach(function (s) { nomi[s.id] = s.nome; });
+		var gruppi = {};
+		all.forEach(function (o) { var k = o.strutturaId === 'occ' ? 'occ:' + o.struttura : o.strutturaId; (gruppi[k] = gruppi[k] || { nome: nomi[o.strutturaId] || o.struttura, ordini: [] }).ordini.push(o); });
+		var righe = Object.keys(gruppi).map(function (k) {
+			var g = gruppi[k], r = { nome: g.nome, servizi: g.ordini.length, unita: 0, presenti: 0, ore: 0, ordini: g.ordini };
+			g.ordini.forEach(function (o) { r.unita += o.unita; r.presenti += presenti(o); r.ore += oreFattura(o); if (!o.chiusura) aperti++; });
+			tot.servizi += r.servizi; tot.unita += r.unita; tot.presenti += r.presenti; tot.ore += r.ore;
+			return r;
+		}).sort(function (a, b) { return a.nome.localeCompare(b.nome); });
+		return { righe: righe, tot: tot, aperti: aperti };
+	}
+	function scaricaFattura(fx) {
+		var q = function (v) { var x = String(v == null ? '' : v); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+		var n = function (x) { return String(Math.round(x * 100) / 100).replace('.', ','); };
+		var L = [['Riepilogo per la fattura', monthLabel(S.mese)], [], ['Struttura', 'Servizi', 'Unità ordinate', 'Presenti', 'Ore']];
+		fx.righe.forEach(function (r) { L.push([r.nome, r.servizi, r.unita, r.presenti, n(r.ore)]); });
+		L.push(['Totale', fx.tot.servizi, fx.tot.unita, fx.tot.presenti, n(fx.tot.ore)], [], ['Dettaglio servizi'],
+			['Data', 'Struttura', 'Evento', 'Turni', 'Unità ordinate', 'Presenti', 'Ore previste', 'Ore reali', 'Chiuso', 'N. ordine']);
+		fx.righe.forEach(function (r) { r.ordini.forEach(function (o) {
+			L.push([o.data, r.nome, o.evento || '', o.turni.map(turnoCorto).join(' / '), o.unita, o.chiusura ? presenti(o) : '', n(oreOrdine(o)), o.chiusura ? n(oreReali(o)) : '', o.chiusura ? 'sì' : 'no', o.numero]);
+		}); });
+		var blob = new Blob(['\ufeff' + L.map(function (r) { return r.map(q).join(';'); }).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+		var a = h('a', { href: URL.createObjectURL(blob), download: 'boffa-fattura-' + S.mese + '.csv' });
+		document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+		toast('Riepilogo per la fattura scaricato');
 	}
 	function table(hd, rows, foot) {
 		return h('table', { class: 'bop-table' }, h('thead', null, h('tr', null, hd.map(function (x) { return h('th', { text: x }); }))),
@@ -906,6 +934,28 @@
 	/* ---------- regia: giornata ---------- */
 
 	function openGiorno(d) { S.sheet = { type: 'giorno', d: d }; renderSheet(); }
+	/* chi guida: si sceglie tra i nomi nelle liste della giornata, un tocco per segnare o togliere */
+	function autistiDi(d) { var g = (S.data.giornate || {})[d]; return (g && g.autisti) || []; }
+	function boxAutisti(d, act) {
+		var visti = {}, nomi = [];
+		act.forEach(function (o) { (o.nominativi || []).forEach(function (l) { (l || []).forEach(function (n) { var x = String(n || '').trim(), k = x.toLowerCase(); if (x && !visti[k]) { visti[k] = 1; nomi.push(x); } }); }); });
+		var sel = autistiDi(d).slice();
+		sel.forEach(function (n) { if (!visti[n.toLowerCase()]) { visti[n.toLowerCase()] = 1; nomi.push(n); } }); // chi guida resta visibile anche se tolto dalle liste
+		var box = h('div', { class: 'bop-autisti' }, h('div', { class: 'au-hd' }, h('span', { class: 't-label', text: 'Chi guida' }),
+			h('span', { class: 'au-n', text: sel.length ? plur(sel.length, 'auto', 'auto') : 'Nessuna auto segnata' })));
+		if (!nomi.length) { add(box, h('p', { class: 'soft', style: 'font-size:14px;margin:6px 0 0', text: 'Compila le liste: poi qui scegli chi guida.' })); return box; }
+		add(box, h('div', { class: 'au-chips' }, nomi.sort(function (a, b) { return a.localeCompare(b); }).map(function (n) {
+			var on = sel.some(function (x) { return x.toLowerCase() === n.toLowerCase(); });
+			return h('button', { type: 'button', class: 'au-chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: function (e) {
+				var b2 = e.currentTarget; b2.disabled = true;
+				var nuovi = on ? sel.filter(function (x) { return x.toLowerCase() !== n.toLowerCase(); }) : sel.concat([n]);
+				api('/admin/giornate', { data: d, autisti: nuovi }).then(function (r) {
+					S.data.giornate = S.data.giornate || {}; S.data.giornate[d] = r; renderSheet();
+				}).catch(function (er) { b2.disabled = false; toast(er.message, true); });
+			} }, on ? ico('check') : null, n);
+		})));
+		return box;
+	}
 	function sGiorno() {
 		var d = S.sheet.d, all = S.data.ordini.filter(function (o) { return o.data === d && o.stato !== 'annullato'; }).sort(function (a, b) { return a.struttura.localeCompare(b.struttura); });
 		var act = all.filter(attivo), tot = act.reduce(function (a, o) { return a + o.unita; }, 0), r = relDay(d);
@@ -941,6 +991,7 @@
 		var conf = act.filter(function (o) { return o.stato === 'confermato' || o.stato === 'pronto'; });
 		if (conf.length > 1) add(b, h('button', { class: 'bop-banner', style: 'margin:16px 0 0', onclick: function () { openListaGiorno(d); } }, ico('list'),
 			h('div', null, h('b', { text: 'Liste della giornata' }), h('span', { text: 'Tutte le strutture in un\'unica nota: sposta i nomi trascinandoli' })), ico('next')));
+		add(b, boxAutisti(d, act));
 		var daInv = act.filter(function (o) { return nNomi(o) && (!o.squadraInviata || listaCambiata(o)); });
 		if (daInv.length) {
 			var inc = daInv.filter(function (o) { return nNomi(o) < o.unita; });
@@ -962,6 +1013,7 @@
 		if (all.length) add(b, h('div', { class: 'bop-actions' }, h('button', { class: 'btn ghost', onclick: function () {
 			var txt = [dataTitolo(d)];
 			act.forEach(function (o) { txt.push('', nNomi(o) ? testoLista(o, o.nominativi, false) : o.struttura + '\n' + o.turni.map(function (t) { return turnoCorto(t) + ' · ' + detTurno(o, t); }).join('\n')); });
+			var gu = autistiDi(d); if (gu.length) txt.push('', 'Guidano: ' + gu.join(', '));
 			copy(txt.join('\n'), 'Giornata copiata');
 		} }, ico('copy'), 'Copia giornata'), h('button', { class: 'btn ghost', onclick: function () { closeSheet(); openWiz(null, { giorni: [d] }); } }, ico('plus'), 'Aggiungi ordine')));
 		return sheetFrame(top, b);
@@ -1018,7 +1070,7 @@
 	/* copie di sicurezza automatiche: ogni domenica il database salva una copia di tutto, si tengono le ultime 8 */
 	function copieAuto() {
 		var box = h('div', { class: 'bop-hlist bop-notif bop-export' },
-			h('div', null, h('b', { text: 'Copie automatiche' }), h('span', { text: 'Ogni domenica notte il gestionale salva da solo una copia di tutti i dati (Staffing e Magazzino). Restano le ultime 8 settimane.' })));
+			h('div', null, h('b', { text: 'Copie automatiche' }), h('span', { text: 'Ogni domenica notte il gestionale salva da solo una copia di tutti i dati (Staffing e Magazzino). Qui trovi le ultime 8.' })));
 		var lista = h('div', { class: 'cp-list' }, h('span', { class: 'soft', text: 'Caricamento…' }));
 		add(box, lista);
 		api('/admin/copie').then(function (r) {

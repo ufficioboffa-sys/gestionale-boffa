@@ -1,0 +1,5 @@
+-- Copie di sicurezza automatiche: ogni domenica alle 2 (UTC) private.fai_copia() salva in private.copie
+-- una copia JSON di tutte le tabelle dello schema public. Il motore del gestionale (service role)
+-- le elenca con public.copie_elenco() (ultime 8) e le scarica con public.copia_dati(id).
+-- Protegge da errori e cancellazioni sbagliate; non dalla perdita dell'intero progetto (per quella: piano Pro o copia scaricata).
+-- Le funzioni interne is_amministratore, puo_magazzino, mio_ruolo sono state spostate nello schema private (migrazione sicurezza_funzioni_private).

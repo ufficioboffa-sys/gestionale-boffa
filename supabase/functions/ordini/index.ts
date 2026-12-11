@@ -251,7 +251,7 @@ const linkOf = (s: S, app: string) => app + '/s/' + s.token;
 async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const list = (await query(null, 400)).map(r => toArray(r, true));
   const io = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null;
-  const base = { ruolo, utente: io?.nome || '', titolare: uid === await titolare(), ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0), persone: await rubrica() };
+  const base = { ruolo, utente: io?.nome || '', titolare: uid === await titolare(), ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0), persone: await rubrica(), giornate: await giornate() };
   if (ruolo !== 'amministratore') return { ...base, strutture: Object.values(await strutture()).map(s => ({ ...publicStruttura(s), sospesa: s.sospesa })) };
   const strs = Object.values(await strutture()).map(s => ({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, sospesa: s.sospesa, visto: s.visto, link: linkOf(s, app) }));
   const tutti = await accessi(['struttura', 'amministratore', 'ordini']);
@@ -578,6 +578,17 @@ async function admExport(formato: string | null, app: string) {
 }
 
 async function nomeUtente(uid: string) { const p = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null; return p?.nome || ''; }
+// chi guida: un elenco di nomi per giornata
+async function giornate() {
+  const r = must(await sb.from('ord_giornate').select('data,autisti').gte('data', piuGiorni(oggi(), -60)).lte('data', piuGiorni(oggi(), 120))) as D[];
+  const o: D = {}; r.forEach(x => o[x.data] = { autisti: x.autisti || [] }); return o;
+}
+async function salvaGiornata(inp: D, chi: string) {
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(inp.data ?? '') ? inp.data : ''; if (!data) throw new Err('Giornata non valida.');
+  const visti: D = {}; const autisti = (Array.isArray(inp.autisti) ? inp.autisti : []).slice(0, 40).map((n: unknown) => txt(n, 80)).filter((n: string) => { const k = n.toLowerCase(); if (!n || visti[k]) return false; visti[k] = 1; return true; });
+  must(await sb.from('ord_giornate').upsert({ data, autisti, aggiornato_il: new Date().toISOString(), aggiornato_da: chi || null }));
+  return { autisti };
+}
 async function rubrica() { const r = must(await sb.from('persone').select('nome').order('nome').limit(5000)) as D[]; return r.map(x => x.nome); }
 // ---------- accesso del titolare ----------
 // amministratore (titolare o secondo amministratore) oppure ordini (solo dashboard ordini)
@@ -614,7 +625,7 @@ Deno.serve(async (req) => {
   try {
     const body: D = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     let out: unknown;
-    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export|persone|copie)(?:\/(\d+))?)?\/?$/);
+    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export|persone|copie|giornate)(?:\/(\d+))?)?\/?$/);
     if (path === '/invito') return json(req.method === 'POST' ? await invitoUsa(body) : await invitoInfo(url.searchParams.get('t') || ''));
     if (path === '/manifest') {
       const s = await byToken(url.searchParams.get('k') || ''); const o = /^https:\/\/[a-z0-9.-]+$/i.test(url.searchParams.get('o') || '') ? url.searchParams.get('o')! : await appUrl();
@@ -647,6 +658,7 @@ Deno.serve(async (req) => {
       const app = o || await appUrl();
       if (!cosa && req.method === 'GET') out = await admGet(uid, app, u.ruolo);
       else if (cosa === 'persone') out = await admPersone();
+      else if (cosa === 'giornate') out = await salvaGiornata(body, await nomeUtente(uid));
       else if (cosa === 'copie' && !id) out = { copie: must(await sb.rpc('copie_elenco')) };
       else if (cosa === 'copie' && id) out = must(await sb.rpc('copia_dati', { cid: id }));
       else if (cosa === 'visto') { const v = now(); await setImp('visto:' + uid, v); out = { visto: v }; }

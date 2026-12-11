@@ -454,7 +454,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=6d8cc2a410']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=153734b7cc']);
  // aperto da un'etichetta: si va subito all'articolo
  const qa=new URLSearchParams(location.search).get('a');if(qa){history.replaceState(null,'',location.pathname);const it=daCodice(qa);if(it)detail(it.c);else toast('Codice non trovato: '+qa,true)}
  // tornando sulla pagina dopo un po', i dati si aggiornano da soli

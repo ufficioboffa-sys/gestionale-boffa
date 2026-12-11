@@ -1209,3 +1209,13 @@ body.bop-body{overscroll-behavior-y:none}
 @media (prefers-reduced-motion:reduce){
   .nav-pill,.bop-full,.nav-in,.bop-full .bop-nav *{transition:none !important;animation:none !important}
 }
+
+/* chi guida, nella giornata */
+.bop-autisti{margin-top:18px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.bop-autisti .au-hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.bop-autisti .au-n{font-size:14px;color:var(--muted)}
+.bop-autisti .au-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bop-autisti .au-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:400 15px/1 var(--text);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.bop-autisti .au-chip svg{width:15px;height:15px}
+.bop-autisti .au-chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.bop-autisti .au-chip:disabled{opacity:.5}
