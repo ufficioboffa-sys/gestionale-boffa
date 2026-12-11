@@ -83,7 +83,7 @@
 
 	/* ---------- stato ---------- */
 
-	var S = { data: null, view: OWNER ? 'regia' : 'home', filtro: OWNER ? 'giorni' : 'prossimi', fStr: '', mese: null, rStr: '',
+	var S = { data: null, view: OWNER ? (location.hash === '#persone' ? 'persone' : 'regia') : 'home', filtro: OWNER ? 'giorni' : 'prossimi', fStr: '', mese: null, rStr: '',
 		wiz: null, sheet: null, confirm: null, busy: false };
 
 	function api(path, body) {
@@ -286,7 +286,7 @@
 	var MODULI = [
 		{ id: 'staffing', nome: 'Staffing', sub: 'Ordini delle strutture', ico: 'list', attivo: true },
 		{ id: 'persone', nome: 'Persone', sub: 'Chi lavora con noi', ico: 'users', attivo: true, adm: true },
-		{ id: 'magazzino', nome: 'Magazzino noleggio', sub: 'Attrezzature e movimenti', ico: 'grid', attivo: true, adm: true, url: '/magazzino/' }
+		{ id: 'magazzino', nome: 'Magazzino', sub: 'Noleggio attrezzature', ico: 'grid', attivo: true, adm: true, url: '/magazzino/' }
 	];
 	function moduli() { return MODULI.filter(function (m) { return !m.adm || isAdm(); }); }
 	function modAttivo() { var id = S.view === 'persone' ? 'persone' : 'staffing'; return MODULI.filter(function (m) { return m.id === id; })[0]; }
@@ -343,7 +343,7 @@
 		if (OWNER && !isAdm() && SOLO_ADM.indexOf(S.view) >= 0) S.view = 'regia';
 		var sh = shell();
 		var mm = root.querySelector('.bop-mod-menu'); if (mm) mm.remove();
-		var who = OWNER ? h('button', { class: 'who mod-btn', 'aria-haspopup': 'menu', 'aria-label': 'Cambia sezione', onclick: function (e) { e.stopPropagation(); menuModuli(e.currentTarget); } }, h('b', { text: 'Area riservata' }), h('span', null, modAttivo().nome, ico('next')))
+		var who = OWNER ? h('button', { class: 'who mod-btn', 'aria-haspopup': 'menu', 'aria-label': 'Cambia sezione', onclick: function (e) { e.stopPropagation(); menuModuli(e.currentTarget); } }, h('b', { text: S.data.utente || C.utente || 'Gestionale' }), h('span', null, modAttivo().nome, ico('next')))
 			: h('div', { class: 'who' }, h('b', { text: S.data.struttura.nome }), h('span', { text: 'Area riservata' }));
 		var nu = nonLetti().length;
 		var bell = h('button', { class: 'bop-bell' + (nu ? ' has' : '') + (S.ring ? ' ring' : ''), 'aria-label': nu ? plur(nu, 'avviso nuovo', 'avvisi nuovi') : 'Avvisi', onclick: openAvvisi },
@@ -665,7 +665,7 @@
 			h('div', { class: 'rh-top' }, h('p', { class: 't-big', text: giornoMese(d) }), h('div', { class: 'rh-u' }, h('b', { text: tot }), h('span', { text: 'unità' }))),
 			h('p', { class: 'meta', text: todo.length ? todo.join(' · ') : 'Tutto pronto: confermato e liste inviate' }),
 			h('div', { class: 'rh-list' }, l.map(function (o) {
-				return h('div', { class: 'rh-row' + (o.stato === 'inviato' || o.modificato ? ' warn' : '') + (tardivo(o) ? ' late' : '') }, h('span', { class: 'nm' }, o.struttura, tardivo(o) ? h('i', { class: 'rh-late', title: testoPreavviso(o), text: '48h' }) : null), h('span', { class: 'st', text: st(o) }), h('b', { text: o.stato === 'nondisp' ? '–' : o.unita }));
+				return h('div', { class: 'rh-row' + (o.stato === 'inviato' || o.modificato ? ' warn' : '') + (tardivo(o) ? ' late' : '') }, h('span', { class: 'nm' }, o.struttura, tardivo(o) ? h('i', { class: 'rh-late', title: testoPreavviso(o), text: '48h' }) : null), h('span', { class: 'st' + (/^(Da confermare|Modificato|Lista da fare)$/.test(st(o)) ? ' tu' : ''), text: st(o) }), h('b', { text: o.stato === 'nondisp' ? '–' : o.unita }));
 			})),
 			h('span', { class: 'rh-go' }, 'Apri giornata', ico('next')));
 	}
@@ -875,9 +875,12 @@
 			add(wrap, h('button', { class: 'bop-banner', onclick: function () { go('strutture'); } }, ico('build'), h('div', null, h('b', { text: 'Aggiungi le strutture' }), h('span', { text: 'Ogni struttura riceve il suo link riservato.' })), ico('next')));
 		}
 		var cn3 = cardNotifiche(false); if (cn3) { cn3.style.marginBottom = '14px'; add(wrap, cn3); }
-		add(wrap, regiaHero(t, dom));
-		add(wrap, weekScroller(t, S.regSel || dom, function (d) { S.regSel = (S.regSel === d) ? null : d; S.swap = true; render(); }));
-		add(wrap, h('div', { class: 'bop-kpis k4', style: 'margin:22px 0 22px' },
+		// sul computer: giornata e numeri affiancati, la settimana sotto
+		var rg = h('div', { class: 'rg-top' });
+		add(wrap, rg);
+		add(rg, regiaHero(t, dom));
+		add(rg, weekScroller(t, S.regSel || dom, function (d) { S.regSel = (S.regSel === d) ? null : d; S.swap = true; render(); }));
+		add(rg, h('div', { class: 'bop-kpis k4', style: 'margin:22px 0 22px' },
 			kpi('Da confermare', gest.length, plur(gest.length, 'ordine', 'ordini'), gest.length > 0, function () { S.filtro = 'gestire'; render(); }),
 			kpi(cap(MM[dt(t).getMonth()]), L.filter(function (o) { return o.data.slice(0, 7) === t.slice(0, 7) && attivo(o) && byStr(o); }).reduce(function (a, o) { return a + o.unita; }, 0), 'unità nel mese', false, function () { go('riepilogo'); }),
 			kpi('7 giorni', sett.reduce(function (a, o) { return a + o.unita; }, 0), 'unità in ' + plur(giorniDi(sett).length, 'giorno', 'giorni'), false, function () { S.filtro = 'giorni'; render(); }),

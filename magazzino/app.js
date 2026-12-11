@@ -33,7 +33,8 @@ const P={minus:'<path d="M5 12h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',x:'<pa
  grid:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
  box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',sliders:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
- swap:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>'};
+ swap:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M18 14.5a6.5 6.5 0 013.5 5.5"/>',out:'<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'};
 const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
 const GG=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'],MM=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
@@ -293,20 +294,21 @@ function toast(msg,err){const o=document.querySelector('.bop-toast');if(o)o.remo
  root.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3200)}
 
 /* ---------- cornice: la barra in alto e il menu sono già nella pagina e restano fermi ---------- */
-const MODULI=[{id:'staffing',nome:'Staffing',sub:'Ordini delle strutture',ico:'list',url:'/'},{id:'magazzino',nome:'Magazzino noleggio',sub:'Attrezzature e movimenti',ico:'grid',url:'/magazzino/'}];
+const MODULI=[{id:'staffing',nome:'Staffing',sub:'Ordini delle strutture',ico:'list',url:'/'},{id:'persone',nome:'Persone',sub:'Chi lavora con noi',ico:'users',url:'/#persone'},{id:'magazzino',nome:'Magazzino',sub:'Noleggio attrezzature',ico:'grid',url:'/magazzino/'}];
+const voceEsci=()=>`<button class="mod-it mod-out" role="menuitem" data-logout>${ico('out')}<span><b>Esci</b><small>${esc(ME.nome||ME.email)}</small></span></button>`;
 const NAV=[['home','Magazzini','home'],['art','Articoli','box'],['mov','Movimenti','clock'],['ges','Gestione','sliders']];
 const voce=m=>{const cur=m.id==='magazzino';return `<button class="mod-it${cur?' on':''}" role="menuitem" data-mod="${m.url}">${ico(m.ico)}<span><b>${m.nome}</b><small>${cur?'Aperto ora':m.sub}</small></span>${cur?ico('check'):''}</button>`};
 const navBtn=n=>`<button data-v="${n[0]}" class="${S.v===n[0]?'on':''}">${ico(n[2])}${n[1]}</button>`;
 function cornice(){
  const r=root.querySelector('.bop-top .top-r'),rit=ritardi().length;
- r.innerHTML=`<button class="who mod-btn" aria-haspopup="menu" aria-label="Cambia sezione" data-moduli><b>Area riservata</b><span>Magazzino noleggio${ico('next')}</span></button>`+
+ r.innerHTML=`<button class="who mod-btn" aria-haspopup="menu" aria-label="Cambia sezione" data-moduli><b>${esc(ME.nome||'Gestionale')}</b><span>Magazzino${ico('next')}</span></button>`+
   `<button class="bop-bell${rit?' has':''}" aria-label="${rit?plur(rit,'rientro in ritardo','rientri in ritardo'):'Avvisi'}" data-ritardi>${ico('bell')}${rit?`<i>${rit>9?'9+':rit}</i>`:''}</button>`;
- root.querySelector('.bop-nav-in').innerHTML=`<div class="nav-mod"><div class="mod-lab">Gestionale</div>${MODULI.map(voce).join('')}</div>`+
+ root.querySelector('.bop-nav-in').innerHTML=`<div class="nav-mod"><div class="mod-lab">Gestionale</div>${MODULI.map(voce).join('')}${voceEsci()}</div>`+
   NAV.slice(0,2).map(navBtn).join('')+`<button class="fab" id="fab" aria-label="Nuovo movimento"><i>${ico('plus')}</i>Nuovo</button>`+NAV.slice(2).map(navBtn).join('')}
 function menuModuli(btn){
  const old=root.querySelector('.bop-mod-menu');if(old)return old.remove();
  const b=btn.getBoundingClientRect();
- root.insertAdjacentHTML('beforeend',`<div class="bop-mod-menu" role="menu" style="top:${Math.round(b.bottom+10)}px;right:${Math.max(12,Math.round(innerWidth-b.right))}px"><div class="mod-lab">Gestionale Boffa Eventi</div>${MODULI.map(voce).join('')}</div>`)}
+ root.insertAdjacentHTML('beforeend',`<div class="bop-mod-menu" role="menu" style="top:${Math.round(b.bottom+10)}px;right:${Math.max(12,Math.round(innerWidth-b.right))}px"><div class="mod-lab">Gestionale Boffa Eventi</div>${MODULI.map(voce).join('')}${voceEsci()}</div>`)}
 function scheletro(){const r=c=>`<i class="sk ${c}"></i>`;
  swapMain(`<main class="bop-main bop-skel" aria-busy="true" aria-label="Caricamento">${r('l1')}${r('t1')}${r('hero')}<div class="sk-row">${r('k')}${r('k')}</div>${r('l1')}${r('row')}${r('row')}${r('row')}</main>`)}
 function swapMain(html){const t=document.createElement('template');t.innerHTML=html;const n=t.content.firstElementChild,o=root.querySelector(':scope > .bop-main');o?o.replaceWith(n):root.querySelector('.bop-top').after(n);return n}
@@ -452,7 +454,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=327b060fcc']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=6d8cc2a410']);
  // aperto da un'etichetta: si va subito all'articolo
  const qa=new URLSearchParams(location.search).get('a');if(qa){history.replaceState(null,'',location.pathname);const it=daCodice(qa);if(it)detail(it.c);else toast('Codice non trovato: '+qa,true)}
  // tornando sulla pagina dopo un po', i dati si aggiornano da soli

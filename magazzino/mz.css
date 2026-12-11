@@ -8,10 +8,10 @@
 .bop .bop-hero .row button{display:block;text-align:left;color:#111111}
 .bop .bop-hero .row button:hover b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .bop .mz-q{flex:0 0 auto;align-self:center;text-align:right;font:600 22px/1 var(--display);white-space:nowrap}
-.bop .mz-q small{display:block;margin-top:5px;font:500 10px/1.2 var(--text);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.bop .mz-q small{display:block;margin-top:5px;font:500 11px/1.2 var(--text);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
 .bop .mz-go{flex:0 0 auto;align-self:center;color:var(--soft)}
 .bop .mz-go svg{width:18px;height:18px}
-.bop .mz-code{display:inline-block;font:600 10.5px/1 var(--text);letter-spacing:.12em;padding:4px 7px;border:1px solid var(--line2);border-radius:6px;color:var(--muted);white-space:nowrap;margin-right:4px;vertical-align:1px}
+.bop .mz-code{display:inline-block;font:600 11.5px/1 var(--text);letter-spacing:.12em;padding:4px 7px;border:1px solid var(--line2);border-radius:6px;color:var(--muted);white-space:nowrap;margin-right:4px;vertical-align:1px}
 .bop .mz-intro{color:var(--soft);font-size:14.5px;margin:-8px 0 18px;max-width:60ch}
 .bop .mz-hint{display:block;color:var(--soft);font-size:13px;margin-top:8px}
 .bop .mz-lnk{font:500 11px/1 var(--text);letter-spacing:.2em;text-transform:uppercase;color:var(--fg);padding:10px 0;min-height:40px}
@@ -50,3 +50,7 @@
 @media (min-width:1024px){
   .bop .mz-lvl{grid-template-columns:repeat(3,1fr)}
 }
+/* v3 · riquadro in alto: il numero non va più a capo, la barra sta sotto a tutta larghezza */
+.bop .mz-hero-top{display:block}
+.bop .mz-hero-top .t-big{white-space:nowrap}
+.bop .mz-bar.big{width:100%;height:8px;margin:14px 0 2px}
