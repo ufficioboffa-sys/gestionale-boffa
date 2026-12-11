@@ -11,5 +11,5 @@ accesso({ ruoli: ['struttura'], vai: { amministratore: '/', ordini: '/', magazzi
   if (!cfg) cfg = await fresca.catch(() => DEF); else fresca.catch(() => {});
   window.BOP = { mode: 'dir', k: '', rest: REST_ORDINI, eventi: cfg.eventi, ruoli: cfg.ruoli, maxTurni: cfg.maxTurni, oggi: '',
     logo: '/assets/logo-riga-bianco.svg', vapid: cfg.vapid, sw: '/sw.js', struttura: { nome: profilo.nome || '' }, token, esci };
-  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=5658d1ac66'; document.body.appendChild(s);
+  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=327b060fcc'; document.body.appendChild(s);
 } });

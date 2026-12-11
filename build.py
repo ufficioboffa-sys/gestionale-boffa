@@ -33,6 +33,7 @@ css = ''.join((R / f).read_text() + '\n' for f in ['css/fonts.css', 'ordini/app.
 # 2 · moduli condivisi, dal basso verso l'alto (ogni file prende l'impronta di quelli che usa)
 versiona(['accesso.js'], ['/vendor/supabase.js', '/config.js'])
 versiona(['avvio.js', 'area.js', 'magazzino/app.js'], ['/accesso.js'])
+versiona(['magazzino/app.js'], ['/vendor/qrcode.js'])
 
 # 3 · versioni compresse
 esbuild(['ordini/app.js', '--minify', '--target=es2018', '--outfile=ordini/app.min.js'])

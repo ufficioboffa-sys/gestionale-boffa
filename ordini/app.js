@@ -5,6 +5,8 @@
 	var root = document.getElementById('bop-app');
 	if (!C || !root) return;
 	var OWNER = C.mode === 'owner';
+	// nel gestionale del team si dà del tu; alle strutture del voi
+	var V = function (tu, voi) { return OWNER ? tu : voi; };
 	var FULL = root.classList.contains('bop-full');
 	if (OWNER) root.classList.add('bop-owner');
 
@@ -88,14 +90,18 @@
 		var url = C.rest + path;
 		var opt = { method: body ? 'POST' : 'GET', headers: { 'x-app-origin': location.origin }, cache: 'no-store' };
 		if (!OWNER && C.k) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(C.k);
+		// modifica di un ordine: si manda la versione che si sta guardando, così non si sovrascrive il lavoro di un altro
+		var mo = body && path.match(/\/ordini\/(\d+)$/);
+		if (mo && body.base == null && !body.elimina) { var vo = find(+mo[1]); if (vo && vo.aggiornato) body = Object.assign({ base: vo.aggiornato }, body); }
 		if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
 		var chiave = C.token ? C.token() : Promise.resolve(null);
 		return chiave.then(function (t) { if (t) opt.headers.Authorization = 'Bearer ' + t; return fetch(url, opt); }).then(function (r) {
 			return r.json().catch(function () { return null; }).then(function (j) {
-				if (!r.ok) throw new Error((j && j.message) || 'Connessione non riuscita. Riprovate tra poco.');
+				if (r.status === 409) load(true); // cambiato da un altro: si ricaricano i dati, la scheda aperta resta com'è
+				if (!r.ok) throw new Error((j && j.message) || V('Connessione non riuscita. Riprova tra poco.', 'Connessione non riuscita. Riprovate tra poco.'));
 				return j;
 			});
-		}, function () { throw new Error('Connessione assente. Controllate la rete e riprovate.'); });
+		}, function () { throw new Error(V('Connessione assente. Controlla la rete e riprova.', 'Connessione assente. Controllate la rete e riprovate.')); });
 	}
 
 	/* copia dell'ultima lettura su questo telefono: se manca la rete l'app si apre lo stesso, in sola lettura */
@@ -393,16 +399,16 @@
 	}
 	function testoHome() {
 		var d = device();
-		if (d.app) return 'La state già usando come app: perfetto.';
-		if (d.ios) return d.safari ? 'Toccate il tasto Condividi (il quadrato con la freccia ' + (d.ipad ? 'in alto' : 'in basso') + '), poi «Aggiungi alla schermata Home».' : 'Toccate il tasto Condividi in alto a destra, poi «Aggiungi alla schermata Home».';
-		if (d.android) return installEv ? 'Toccate «Installa» qui sotto: l\'icona comparirà tra le vostre app.' : d.samsung ? 'Toccate il menu ≡ in basso, poi «Aggiungi pagina a» e «Schermata Home».' : 'Toccate i tre puntini ⋮ in alto a destra, poi «Installa app» o «Aggiungi a schermata Home».';
+		if (d.app) return V('La stai già usando come app: perfetto.', 'La state già usando come app: perfetto.');
+		if (d.ios) return V('Tocca', 'Toccate') + (d.safari ? ' il tasto Condividi (il quadrato con la freccia ' + (d.ipad ? 'in alto' : 'in basso') + '), poi «Aggiungi alla schermata Home».' : ' il tasto Condividi in alto a destra, poi «Aggiungi alla schermata Home».');
+		if (d.android) return installEv ? V('Tocca «Installa» qui sotto: l\'icona comparirà tra le tue app.', 'Toccate «Installa» qui sotto: l\'icona comparirà tra le vostre app.') : V('Tocca', 'Toccate') + (d.samsung ? ' il menu ≡ in basso, poi «Aggiungi pagina a» e «Schermata Home».' : ' i tre puntini ⋮ in alto a destra, poi «Installa app» o «Aggiungi a schermata Home».');
 		if (desk()) {
 			var ua = navigator.userAgent || '';
-			if (/Firefox\//.test(ua)) return 'Firefox non installa app: apritela con Chrome, Edge o Safari e installatela da lì.';
-			if (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return 'In Safari aprite il menu File e scegliete «Aggiungi al Dock»: si apre in una finestra sua, come un programma.';
-			return installEv ? 'Premete «Installa»: si apre in una finestra sua, come un programma, con l\'icona nel Dock o nella barra delle applicazioni.' : 'Nella barra degli indirizzi premete l\'icona Installa, oppure dal menu ⋮ del browser scegliete «Installa…».';
+			if (/Firefox\//.test(ua)) return V('Firefox non installa app: aprila con Chrome, Edge o Safari e installala da lì.', 'Firefox non installa app: apritela con Chrome, Edge o Safari e installatela da lì.');
+			if (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return V('In Safari apri il menu File e scegli', 'In Safari aprite il menu File e scegliete') + ' «Aggiungi al Dock»: si apre in una finestra sua, come un programma.';
+			return installEv ? V('Premi', 'Premete') + ' «Installa»: si apre in una finestra sua, come un programma, con l\'icona nel Dock o nella barra delle applicazioni.' : V('Nella barra degli indirizzi premi l\'icona Installa, oppure dal menu ⋮ del browser scegli «Installa…».', 'Nella barra degli indirizzi premete l\'icona Installa, oppure dal menu ⋮ del browser scegliete «Installa…».');
 		}
-		return 'Dal menu del browser scegliete «Installa app» o «Aggiungi a schermata Home».';
+		return V('Dal menu del browser scegli', 'Dal menu del browser scegliete') + ' «Installa app» o «Aggiungi a schermata Home».';
 	}
 	function desk() { return !!(window.matchMedia && matchMedia('(min-width: 1024px) and (pointer: fine)').matches); }
 	function suDisp() { return desk() ? 'su questo computer' : 'su questo telefono'; }
@@ -429,7 +435,7 @@
 		var perm = Notification.requestPermission(); // subito, dentro il tocco
 		if (btn) btn.disabled = true;
 		Promise.resolve(perm).then(function (p) {
-			if (p !== 'granted') throw new Error(p === 'denied' ? 'Notifiche bloccate: riattivatele dalle impostazioni del telefono.' : 'Notifiche non attivate.');
+			if (p !== 'granted') throw new Error(p === 'denied' ? V('Notifiche bloccate: riattivale dalle impostazioni del telefono.', 'Notifiche bloccate: riattivatele dalle impostazioni del telefono.') : 'Notifiche non attivate.');
 			return navigator.serviceWorker.register(C.sw, { scope: '/' });
 		}).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
 			return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chiaveVapid() }); });
@@ -440,7 +446,7 @@
 	function esitoProva(r) {
 		var p = r && r.prova;
 		if (!p || p === 'ok') toast('Notifiche attive: vi arriva una prova');
-		else toast('Notifica di prova non partita (' + p + '). Riprovate tra poco.', true);
+		else toast('Notifica di prova non partita (' + p + '). ' + V('Riprova tra poco.', 'Riprovate tra poco.'), true);
 	}
 	function notProva(btn) {
 		btn.disabled = true;
@@ -460,10 +466,10 @@
 		if (!NOT.stato) { notAggiorna(function () { if (NOT.stato !== 'nonsupp') render(); }); return null; }
 		if (NOT.stato === 'nonsupp' || (NOT.stato === 'on' && !sempre)) return null;
 		var txt = {
-			off: (OWNER ? 'Ricevete ogni nuovo ordine, modifica e annullamento ' : 'Ricevete conferme, liste nominativi e messaggi ') + suDisp() + '.',
-			on: 'Attive ' + suDisp() + '. Per riceverle anche su un altro dispositivo, attivatele lì.',
-			negate: desk() ? 'Le avete bloccate: riattivatele dal lucchetto accanto all\'indirizzo, alla voce Notifiche.' : 'Le avete bloccate: riattivatele dalle impostazioni del telefono, alla voce notifiche del browser.',
-			home: 'Su iPhone prima aggiungete l\'app alla schermata Home, poi apritela da lì e attivate le notifiche.'
+			off: (OWNER ? 'Ricevi ogni nuovo ordine, modifica e annullamento ' : 'Ricevete conferme, liste nominativi e messaggi ') + suDisp() + '.',
+			on: 'Attive ' + suDisp() + '. Per riceverle anche su un altro dispositivo, ' + V('attivale lì.', 'attivatele lì.'),
+			negate: V('Le hai bloccate: riattivale', 'Le avete bloccate: riattivatele') + (desk() ? ' dal lucchetto accanto all\'indirizzo, alla voce Notifiche.' : ' dalle impostazioni del telefono, alla voce notifiche del browser.'),
+			home: V('Su iPhone prima aggiungi l\'app alla schermata Home, poi aprila da lì e attiva le notifiche.', 'Su iPhone prima aggiungete l\'app alla schermata Home, poi apritela da lì e attivate le notifiche.')
 		}[NOT.stato];
 		return h('div', { class: 'bop-hlist bop-notif' + (NOT.stato === 'on' ? ' on' : '') },
 			h('div', null, h('b', { text: NOT.stato === 'on' ? 'Notifiche attive' : 'Notifiche' }), h('span', { text: txt })),
@@ -475,11 +481,11 @@
 		if (document.querySelector('.bop-guida')) return;
 		var st = S.data.struttura || {}, banq = st.tipo === 'banqueting';
 		var P2 = OWNER ? [
-			['home', 'Benvenuti', 'Qui arrivano gli ordini di tutte le strutture. Quest\'area è visibile solo a voi, con il vostro accesso al gestionale.'],
+			['home', 'Benvenuto', 'Qui arrivano gli ordini di tutte le strutture. Quest\'area è visibile solo al team, con il tuo accesso al gestionale.'],
 			['list', 'Gli ordini', 'In alto il prossimo servizio con le unità totali, sotto i giorni in arrivo. I filtri mostrano cosa è da confermare e quali liste sono da inviare.'],
-			['check', 'Confermare', 'Aprite un ordine e confermatelo, oppure segnalate che non siete disponibili: la struttura lo vede subito. Il bollino rosso 48H indica un ordine arrivato con meno di 48 ore di anticipo.'],
-			['grip', 'Liste nominativi', 'Compilate i nomi per ogni ordine. Da «Liste della giornata» li spostate tra le strutture trascinandoli. Dopo l\'invio vedete quando la struttura ha aperto la lista.'],
-			['build', 'Strutture e link', 'Ogni struttura ha un link segreto, valido solo per lei. Da Strutture lo copiate, lo rigenerate o lo sospendete: il vecchio link smette subito di funzionare.'],
+			['check', 'Confermare', 'Apri un ordine e confermalo, oppure segnala che non siamo disponibili: la struttura lo vede subito. Il bollino rosso 48H indica un ordine arrivato con meno di 48 ore di anticipo.'],
+			['grip', 'Liste nominativi', 'Compila i nomi per ogni ordine. Da «Liste della giornata» li sposti tra le strutture trascinandoli. Dopo l\'invio vedi quando la struttura ha aperto la lista.'],
+			['build', 'Strutture e link', 'Ogni struttura ha un link segreto, valido solo per lei. Da Strutture lo copi, lo rigeneri o lo sospendi: il vecchio link smette subito di funzionare.'],
 			['grid', 'Come un\'app', testoHome()]
 		] : [
 			['home', 'Benvenuti', 'Questa è l\'area riservata di ' + st.nome + ' per ordinare il nostro staff. Il link è solo vostro: tenetelo per voi.'],
@@ -599,7 +605,7 @@
 		if (C.esci) add(wrap, h('button', { class: 'gd-again', onclick: C.esci }, 'Esci'));
 		if (!app && !lsGet('bop-home-ok')) {
 			add(wrap, h('div', { class: 'bop-hlist', style: 'margin-top:24px' },
-				h('div', null, h('b', { text: 'Usatela come app' }), h('span', { text: testoHome() })),
+				h('div', null, h('b', { text: V('Usala come app', 'Usatela come app') }), h('span', { text: testoHome() })),
 				btnInstalla(function () { render(); }),
 				h('button', { class: 'btn sm quiet', onclick: function (e) { lsSet('bop-home-ok', '1'); e.currentTarget.parentNode.remove(); } }, 'Fatto')));
 		}
@@ -671,7 +677,7 @@
 		function rng(i) { var m = addDays(base, (i - PRIMA) * 7), e = addDays(m, 6), a = dt(m), b = dt(e);
 			var g = dt(addDays(m, 3)); // il mese del giovedì è il mese della settimana
 			return cap(MM[g.getMonth()]) + (g.getFullYear() !== dt(t).getFullYear() ? ' ' + g.getFullYear() : ''); }
-		var track = h('div', { class: 'bop-wscroll', tabindex: '0', 'aria-label': 'Giorni, scorrete per cambiare settimana' });
+		var track = h('div', { class: 'bop-wscroll', tabindex: '0', 'aria-label': V('Giorni, scorri per cambiare settimana', 'Giorni, scorrete per cambiare settimana') });
 		for (var i = 0; i < PRIMA + DOPO + 1; i++) {
 			var pg = weekStrip(t, sel, pick, addDays(base, (i - PRIMA) * 7)); pg.classList.add('pg'); add(track, pg);
 		}
@@ -866,7 +872,7 @@
 		var wrap = h('div');
 		add(wrap, head('Oggi · ' + dayLong(t), 'Ordini', !FULL ? h('button', { class: 'btn sm', onclick: function () { openWiz(); } }, ico('plus'), 'Nuovo ordine') : null));
 		if (!strs.length) {
-			add(wrap, h('button', { class: 'bop-banner', onclick: function () { go('strutture'); } }, ico('build'), h('div', null, h('b', { text: 'Aggiungete le strutture' }), h('span', { text: 'Ogni struttura riceve il suo link riservato.' })), ico('next')));
+			add(wrap, h('button', { class: 'bop-banner', onclick: function () { go('strutture'); } }, ico('build'), h('div', null, h('b', { text: 'Aggiungi le strutture' }), h('span', { text: 'Ogni struttura riceve il suo link riservato.' })), ico('next')));
 		}
 		var cn3 = cardNotifiche(false); if (cn3) { cn3.style.marginBottom = '14px'; add(wrap, cn3); }
 		add(wrap, regiaHero(t, dom));
@@ -886,7 +892,7 @@
 			var src = f === 'giorni' ? fut : L.filter(function (o) { return o.data < t && o.stato !== 'annullato' && byStr(o); });
 			var gg = giorniDi(src).reverse(); // cronologico dal basso verso l'alto
 			add(wrap, gg.length ? perMese(gg) : empty('Nessun giorno', f === 'giorni' ? 'Non ci sono ordini da domani in poi.' : 'Lo storico si riempie con i giorni già svolti.'));
-			if (f === 'giorni') add(wrap, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:12px', text: 'Da domani in poi, in ordine cronologico dal basso verso l\'alto: domani è in fondo. Toccate un giorno per aprirlo.' }));
+			if (f === 'giorni') add(wrap, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:12px', text: 'Da domani in poi, in ordine cronologico dal basso verso l\'alto: domani è in fondo. Tocca un giorno per aprirlo.' }));
 		} else {
 			var list = { gestire: gest.slice().reverse(), chiusure: chi.slice().reverse(), annullati: L.filter(function (o) { return o.stato === 'annullato' && byStr(o); }).reverse() }[f];
 			add(wrap, list.length ? listByDay(list, true) : empty(f === 'gestire' ? 'Tutto confermato' : 'Nessun ordine', f === 'gestire' ? 'Non ci sono ordini da confermare.' : 'Nessun ordine in questa vista.'));
@@ -931,7 +937,7 @@
 		});
 		var conf = act.filter(function (o) { return o.stato === 'confermato' || o.stato === 'pronto'; });
 		if (conf.length > 1) add(b, h('button', { class: 'bop-banner', style: 'margin:16px 0 0', onclick: function () { openListaGiorno(d); } }, ico('list'),
-			h('div', null, h('b', { text: 'Liste della giornata' }), h('span', { text: 'Tutte le strutture in un\'unica nota: spostate i nomi trascinandoli' })), ico('next')));
+			h('div', null, h('b', { text: 'Liste della giornata' }), h('span', { text: 'Tutte le strutture in un\'unica nota: sposta i nomi trascinandoli' })), ico('next')));
 		var daInv = act.filter(function (o) { return nNomi(o) && (!o.squadraInviata || listaCambiata(o)); });
 		if (daInv.length) {
 			var inc = daInv.filter(function (o) { return nNomi(o) < o.unita; });
@@ -971,7 +977,7 @@
 			draw(); return box;
 		}
 		add(wrap, sec(plur(strs.length, 'struttura', 'strutture')));
-		if (!strs.length) add(wrap, empty('Nessuna struttura', 'Aggiungete la prima struttura qui sotto.'));
+		if (!strs.length) add(wrap, empty('Nessuna struttura', 'Aggiungi la prima struttura qui sotto.'));
 		strs.forEach(function (s) { add(wrap, strCard(s)); });
 		var nuova = h('details', { class: 'bop-newstr', open: strs.length ? null : '' }, h('summary', null, ico('plus'), 'Nuova struttura'));
 		add(wrap, nuova);
@@ -980,8 +986,8 @@
 			h('div', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Tipo' }), seg([['banqueting', 'Banqueting'], ['ristorante', 'Ristorante']], 'tipo')),
 			h('div', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Come ordinano' }), seg([['unita', 'Numero di persone'], ['ruoli', 'Per ruoli']], 'modulo')),
 			h('button', { class: 'btn wide', onclick: function (e) {
-				if (!nome.value.trim()) { toast('Scrivete il nome della struttura', true); nome.focus(); return; }
-				strAct({ azione: 'aggiungi', nome: nome.value.trim(), tipo: nf.tipo, modulo: nf.modulo }, e.currentTarget, S.data.linkAttivi ? 'Struttura aggiunta. Copiate il link e mandatelo al direttore.' : 'Struttura aggiunta. Ora create il suo accesso.');
+				if (!nome.value.trim()) { toast('Scrivi il nome della struttura', true); nome.focus(); return; }
+				strAct({ azione: 'aggiungi', nome: nome.value.trim(), tipo: nf.tipo, modulo: nf.modulo }, e.currentTarget, S.data.linkAttivi ? 'Struttura aggiunta. Copia il link e mandalo al direttore.' : 'Struttura aggiunta. Ora crea il suo accesso.');
 			} }, ico('plus'), 'Aggiungi struttura')));
 		add(wrap, sezTeam());
 		add(wrap, sec('Link segreti'));
@@ -996,14 +1002,38 @@
 			h('div', { class: 'not-az' },
 				h('button', { class: 'btn sm', onclick: function (e) { esporta(e.currentTarget, 'json'); } }, ico('copy'), 'Completo'),
 				h('button', { class: 'btn sm quiet', onclick: function (e) { esporta(e.currentTarget, 'csv'); } }, 'Excel'))));
+		add(wrap, copieAuto());
 		if (!device().app) {
 			add(wrap, sec(desk() ? 'App sul computer' : 'App sul telefono'));
 			add(wrap, h('div', { class: 'bop-hlist bop-notif' },
-				h('div', null, h('b', { text: 'Usatela come app' }), h('span', { text: testoHome() })),
+				h('div', null, h('b', { text: V('Usala come app', 'Usatela come app') }), h('span', { text: testoHome() })),
 				btnInstalla(function () { render(); })));
 		}
 		add(wrap, h('button', { class: 'gd-again', onclick: guida }, 'Rivedi la guida'));
 		return wrap;
+	}
+	/* copie di sicurezza automatiche: ogni domenica il database salva una copia di tutto, si tengono le ultime 8 */
+	function copieAuto() {
+		var box = h('div', { class: 'bop-hlist bop-notif bop-export' },
+			h('div', null, h('b', { text: 'Copie automatiche' }), h('span', { text: 'Ogni domenica notte il gestionale salva da solo una copia di tutti i dati (Staffing e Magazzino). Restano le ultime 8 settimane.' })));
+		var lista = h('div', { class: 'cp-list' }, h('span', { class: 'soft', text: 'Caricamento…' }));
+		add(box, lista);
+		api('/admin/copie').then(function (r) {
+			lista.innerHTML = '';
+			var c = (r && r.copie) || [];
+			if (!c.length) { add(lista, h('span', { class: 'soft', text: 'La prima copia arriva domenica notte.' })); return; }
+			c.forEach(function (x) {
+				var d = new Date(x.fatta_il);
+				add(lista, h('button', { class: 'btn sm ghost', onclick: function (e) {
+					var b2 = e.currentTarget; b2.disabled = true;
+					api('/admin/copie/' + x.id).then(function (dati) {
+						var a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(dati, null, 1)], { type: 'application/json' })), download: 'boffa-copia-' + x.fatta_il.slice(0, 10) + '.json' });
+						document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); b2.disabled = false; toast('Copia scaricata');
+					}).catch(function (er) { b2.disabled = false; toast(er.message, true); });
+				} }, ico('copy'), d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })));
+			});
+		}).catch(function () { lista.innerHTML = ''; add(lista, h('span', { class: 'soft', text: 'Elenco non disponibile ora.' })); });
+		return box;
 	}
 	function esporta(btn, fmt) {
 		btn.disabled = true;
@@ -1036,7 +1066,7 @@
 		if (S.data.linkAttivi) {
 			add(card, h('div', { class: 'link' }, ico('ext'), h('span', { text: s.link })));
 			add(card, h('div', { class: 'btns', style: 'margin-bottom:8px' },
-				h('button', { class: 'btn sm ghost', onclick: function () { copy(s.link, 'Link copiato: mandatelo al direttore'); } }, ico('copy'), 'Copia link'),
+				h('button', { class: 'btn sm ghost', onclick: function () { copy(s.link, 'Link copiato: mandalo al direttore'); } }, ico('copy'), 'Copia link'),
 				h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = { id: s.id, what: 'link' }; render(); } }, 'Nuovo link')));
 		}
 		add(card, h('div', { class: 'btns', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
@@ -1044,7 +1074,7 @@
 			h('button', { class: 'btn sm ghost', onclick: function (e) { strAct({ azione: 'modifica', id: s.id, sospesa: !s.sospesa }, e.currentTarget, s.sospesa ? 'Struttura riattivata' : 'Struttura sospesa: non può più entrare'); } }, s.sospesa ? 'Riattiva' : 'Sospendi'),
 			h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = { id: s.id, what: 'del' }; render(); } }, 'Rimuovi')));
 		if (ck === 'link' || ck === 'del') {
-			add(card, h('div', { class: 'bop-confirm' }, h('p', { text: ck === 'link' ? 'Il link attuale smetterà di funzionare subito. Dovrete mandare quello nuovo al direttore.' : 'La struttura verrà rimossa e i suoi accessi smetteranno di funzionare. Gli ordini già fatti restano nel riepilogo.' }),
+			add(card, h('div', { class: 'bop-confirm' }, h('p', { text: ck === 'link' ? 'Il link attuale smetterà di funzionare subito. Dovrai mandare quello nuovo al direttore.' : 'La struttura verrà rimossa e i suoi accessi smetteranno di funzionare. Gli ordini già fatti restano nel riepilogo.' }),
 				h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: function (e) { strAct(ck === 'link' ? { azione: 'nuovo_link', id: s.id } : { azione: 'rimuovi', id: s.id }, e.currentTarget, ck === 'link' ? 'Nuovo link creato' : 'Struttura rimossa'); } }, ck === 'link' ? 'Crea nuovo link' : 'Rimuovi'),
 					h('button', { class: 'btn sm ghost', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
 		}
@@ -1062,7 +1092,7 @@
 		add(box, h('span', { class: 't-label', text: acc.length ? plur(acc.length, 'accesso', 'accessi') : 'Accessi' }));
 		if (S.cred && S.cred.id === s.id) {
 			add(box, h('div', { class: 'acc-ok' }, h('b', { text: 'Accesso pronto' }), h('pre', { text: S.cred.testo }),
-				h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(S.cred.testo, 'Dati copiati: mandateli al direttore'); } }, ico('copy'), 'Copia i dati'),
+				h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(S.cred.testo, 'Dati copiati: mandali al direttore'); } }, ico('copy'), 'Copia i dati'),
 					h('button', { class: 'btn sm quiet', onclick: function () { S.cred = null; render(); } }, 'Fatto'))));
 		}
 		acc.forEach(function (a) {
@@ -1092,10 +1122,10 @@
 			var em = h('input', { class: 'inp', type: 'email', autocomplete: 'off', placeholder: 'Email del direttore o del responsabile', spellcheck: 'false' });
 			var pw = h('input', { class: 'inp', type: 'text', autocomplete: 'new-password', placeholder: 'Password (almeno 8 caratteri)', spellcheck: 'false', value: pwCasuale() });
 			add(box, h('div', { class: 'acc-form' }, em, campoPw(pw),
-				h('p', { class: 'soft', style: 'font-size:13px;margin:2px 0 4px', text: 'Dopo la creazione potrete copiare email, password e indirizzo da mandare alla struttura.' }),
+				h('p', { class: 'soft', style: 'font-size:13px;margin:2px 0 4px', text: 'Dopo la creazione potrai copiare email, password e indirizzo da mandare alla struttura.' }),
 				h('div', { class: 'btns' },
 					h('button', { class: 'btn sm', onclick: function (e) { var mail = em.value.trim(), p = pw.value.trim();
-						if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('Scrivete un indirizzo email valido', true); em.focus(); return; }
+						if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('Scrivi un indirizzo email valido', true); em.focus(); return; }
 						if (p.length < 8) { toast('La password deve avere almeno 8 caratteri', true); pw.focus(); return; }
 						strAct({ azione: 'accesso_nuovo', id: s.id, email: mail, password: p }, e.currentTarget, 'Accesso creato', function () { S.cred = { id: s.id, testo: testoAccesso(mail.toLowerCase(), p) }; }); } }, ico('plus'), 'Crea accesso'),
 					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
@@ -1103,13 +1133,13 @@
 		} else {
 			var iv = S.invito && S.invito.struttura_id === s.id ? S.invito : null;
 			if (iv) add(box, cardInvito(iv, testoInvitoStr(s, iv.link)));
-			else add(box, h('button', { class: 'acc-add acc-inv', onclick: function (e) { strAct({ azione: 'invito_struttura', id: s.id }, e.currentTarget, 'Link d\'iscrizione pronto: copiatelo e mandatelo'); } }, ico('link'), 'Link d\'iscrizione: scelgono loro email e password'));
+			else add(box, h('button', { class: 'acc-add acc-inv', onclick: function (e) { strAct({ azione: 'invito_struttura', id: s.id }, e.currentTarget, 'Link d\'iscrizione pronto: copialo e mandalo'); } }, ico('link'), 'Link d\'iscrizione: scelgono loro email e password'));
 			(s.inviti || []).forEach(function (x) {
 				if (iv && iv.id === x.id) return;
 				add(box, h('div', { class: 'acc-row inv' }, h('div', { class: 'acc-who' }, h('b', { text: 'Link d\'iscrizione in attesa' }), h('span', { text: 'Non ancora usato · vale fino al ' + dayShort(x.scade.slice(0, 10)) })),
 					h('div', { class: 'acc-az' }, h('button', { onclick: function (e) { strAct({ azione: 'invito_annulla', invito_id: x.id }, e.currentTarget, 'Link annullato'); } }, 'Annulla link'))));
 			});
-			add(box, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: s.id, what: 'acc' }; S.cred = null; render(); } }, ico('plus'), acc.length ? 'Oppure create voi un altro accesso' : 'Oppure create voi email e password'));
+			add(box, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: s.id, what: 'acc' }; S.cred = null; render(); } }, ico('plus'), acc.length ? 'Oppure crea tu un altro accesso' : 'Oppure crea tu email e password'));
 		}
 		return box;
 	}
@@ -1124,7 +1154,7 @@
 	function testoInvitoTeam(nome, ruolo, link) { return 'Ciao ' + nome + ', ecco il tuo accesso al gestionale Boffa Eventi (' + (ruolo === 'amministratore' ? 'amministratore' : 'solo ordini') + '):\n' + link + '\nApri il link e scegli la tua email e password. Vale una volta sola, entro 14 giorni.'; }
 	function cardInvito(iv, testo) {
 		return h('div', { class: 'acc-ok' }, h('b', { text: 'Link d\'iscrizione pronto' }), h('div', { class: 'link' }, ico('link'), h('span', { text: iv.link })),
-			h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(testo, 'Messaggio copiato: incollatelo su WhatsApp o in una email'); } }, ico('copy'), 'Copia messaggio'),
+			h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: function () { copy(testo, 'Messaggio copiato: incollalo su WhatsApp o in una email'); } }, ico('copy'), 'Copia messaggio'),
 				h('button', { class: 'btn sm quiet', onclick: function () { S.invito = null; render(); } }, 'Fatto')));
 	}
 	var NOMI_RUOLO = { amministratore: 'Amministratore', ordini: 'Solo ordini' };
@@ -1166,8 +1196,8 @@
 			add(card, h('div', { class: 'acc-form' }, nome, seg,
 				adm >= 2 ? h('p', { class: 'soft', style: 'font-size:13px;margin:0', text: 'Ci sono già due amministratori: è il massimo.' }) : null,
 				h('div', { class: 'btns' },
-					h('button', { class: 'btn sm', onclick: function (e) { if (!nome.value.trim()) { toast('Scrivete il nome', true); nome.focus(); return; }
-						strAct({ azione: 'team_invito', nome: nome.value.trim(), ruolo: nf.ruolo }, e.currentTarget, 'Invito pronto: copiatelo e mandatelo'); } }, ico('link'), 'Crea link d\'invito'),
+					h('button', { class: 'btn sm', onclick: function (e) { if (!nome.value.trim()) { toast('Scrivi il nome', true); nome.focus(); return; }
+						strAct({ azione: 'team_invito', nome: nome.value.trim(), ruolo: nf.ruolo }, e.currentTarget, 'Invito pronto: copialo e mandalo'); } }, ico('link'), 'Crea link d\'invito'),
 					h('button', { class: 'btn sm quiet', onclick: function () { S.confirm = null; render(); } }, 'Annulla'))));
 			setTimeout(function () { nome.focus(); }, 0);
 		} else add(card, h('button', { class: 'acc-add', onclick: function () { S.confirm = { id: 'team', what: 'nuovo' }; S.invito = null; render(); } }, ico('plus'), 'Aggiungi una persona'));
@@ -1258,7 +1288,7 @@
 			kp.innerHTML = '';
 			add(kp, [kpi('Turni', L.length, plur(Object.keys(ord).length, 'ordine', 'ordini')), kpi('Unità', u, 'ordinate'), kpi('Nomi', n, u ? Math.round(n / u * 100) + '% delle unità' : 'in lista'), kpi('Giorni', Object.keys(gg).length, 'con servizio')]);
 			box.innerHTML = '';
-			if (!L.length) { add(box, empty('Nessun turno', 'Cambiate i filtri per vedere altri turni.')); document.getElementById('tb-n') && (document.getElementById('tb-n').textContent = ''); return; }
+			if (!L.length) { add(box, empty('Nessun turno', 'Cambia i filtri per vedere altri turni.')); document.getElementById('tb-n') && (document.getElementById('tb-n').textContent = ''); return; }
 			var th = TB_COL.map(function (c) {
 				return h('th', { class: (F.sort === c[0] ? 'on' : '') + (c[0] === 'u' || c[0] === 'nom' || c[0] === 't' ? ' n' : ''), onclick: function () { if (F.sort === c[0]) F.dir = -F.dir; else { F.sort = c[0]; F.dir = 1; } disegna(); } },
 					c[1], F.sort === c[0] ? h('i', { text: F.dir > 0 ? ' ↑' : ' ↓' }) : null);
@@ -1357,7 +1387,7 @@
 				return;
 			}
 			var L = s ? tutti.filter(function (p) { return (nomi[p.k] || p.k).toLowerCase().indexOf(s) >= 0; }) : tutti;
-			if (!L.length) { add(lista, empty(s ? 'Nessun nome trovato' : 'Nessuna persona', s ? 'Provate con un altro nome.' : 'I nomi arrivano da soli dalle liste nominativi che salvate negli ordini.')); return; }
+			if (!L.length) { add(lista, empty(s ? 'Nessun nome trovato' : 'Nessuna persona', s ? 'Prova con un altro nome.' : 'I nomi arrivano da soli dalle liste nominativi che salvi negli ordini.')); return; }
 			add(lista, h('div', { class: 'pr-list' }, L.slice(0, 400).map(function (p) {
 				var nm = nomi[p.k] || p.k, by = Object.keys(p.by).sort(function (a, b) { return p.by[b] - p.by[a]; });
 				return h('button', { class: 'pr-row' + (p.n ? '' : ' zero'), onclick: function () { S.sheet = { type: 'persona', k: p.k }; renderSheet(); } },
@@ -1583,9 +1613,9 @@
 				h('div', null, h('b', { text: 'Lista nominativi' }), h('span', { text: nNomi(o) + ' di ' + o.unita + (o.squadraInviata ? (listaCambiata(o) ? ' · da reinviare' : ' · inviata') : ' · da compilare') })), ico('next')));
 		}
 		add(wrap, inp('messaggio', 'Messaggio al direttore', 'Lo legge il direttore nell\'ordine', true));
-		add(wrap, inp('interna', 'Nota interna', 'Solo per voi', true, 'non visibile'));
+		add(wrap, inp('interna', 'Nota interna', 'Solo per il team', true, 'non visibile'));
 		if (o.squadraInviata) add(wrap, h('div', { class: 'bop-sent' + (listaCambiata(o) ? '' : ' ok'), style: 'margin:-4px 0 14px;border:1px solid var(--line);border-radius:12px' }, ico(listaCambiata(o) ? 'clock' : 'check'),
-			listaCambiata(o) ? 'Nominativi cambiati dopo l\'invio: reinviate la lista' : 'Lista inviata ' + aS(o.struttura) + ' ' + quando(o.squadraInviata) + ' · ' + vistaTxt(o)));
+			listaCambiata(o) ? 'Nominativi cambiati dopo l\'invio: reinvia la lista' : 'Lista inviata ' + aS(o.struttura) + ' ' + quando(o.squadraInviata) + ' · ' + vistaTxt(o)));
 		add(wrap, h('div', { class: 'bop-actions', style: 'margin-top:4px' },
 			h('button', { class: 'btn', onclick: function (e) {
 				var btn = e.currentTarget; btn.disabled = true;
@@ -1651,10 +1681,35 @@
 			var tx = [rip ? plur(rip, 'nome scritto due volte', 'nomi scritti due volte') : '', alt.length ? plur(alt.length, 'nome è', 'nomi sono') .replace(/^(\d+) /, '$1 ') + ' già in lista per ' + alt.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') + ' lo stesso giorno' : ''].filter(Boolean).join(' · ');
 			dupBox.hidden = !tx; dupBox.textContent = tx ? 'Attenzione: ' + tx + '.' : '';
 		}
+		/* suggerimenti dalla rubrica Persone mentre si scrive: niente refusi né doppioni */
+		var RUB = (S.data.persone || []).slice();
+		var sugEl = null;
+		function togliSug() { if (sugEl) { sugEl.remove(); sugEl = null; } }
+		function suggerisci(el, l, q) {
+			togliSug();
+			var v = kn(el.value); if (v.length < 2) return;
+			var usati = {}; sh.vals.forEach(function (ov) { ov.forEach(function (ll) { ll.forEach(function (x) { usati[kn(x)] = 1; }); }); });
+			var parole = v.split(' ');
+			var trovati = RUB.filter(function (n) {
+				var k2 = kn(n); if (k2 === v || usati[k2] || fuori[k2]) return false;
+				var w = k2.split(' ');
+				return parole.every(function (p) { return w.some(function (x) { return x.indexOf(p) === 0; }); });
+			}).slice(0, 4);
+			if (!trovati.length) return;
+			sugEl = h('div', { class: 'np-sug', role: 'listbox', 'aria-label': 'Nomi dalla rubrica' }, trovati.map(function (n) {
+				return h('button', { type: 'button', role: 'option', text: n,
+					onpointerdown: function (e) { e.preventDefault(); },
+					onclick: function () {
+						el.value = n; l[q] = n; sh.dirty = true; el.parentNode.classList.add('filled'); togliSug(); count();
+						var all = Array.prototype.slice.call(b.querySelectorAll('input.inp')), x = all.indexOf(el); if (all[x + 1]) all[x + 1].focus();
+					} });
+			}));
+			el.parentNode.after(sugEl);
+		}
 		var note = h('div', { class: 'bop-notepad' });
 		add(note, h('h3', { class: 'np-date', text: dataTitolo(os[0].data) }));
 		add(note, dupBox);
-		if (multi) add(note, h('p', { class: 'np-hint', text: 'Tenete premuto ⋮⋮ e trascinate un nome in un altro turno o in un\'altra struttura. I numeri si rimettono in ordine da soli.' }));
+		if (multi) add(note, h('p', { class: 'np-hint', text: 'Tieni premuto ⋮⋮ e trascina un nome in un altro turno o in un\'altra struttura. I numeri si rimettono in ordine da soli.' }));
 		add(b, note);
 		os.forEach(function (o, oi) {
 			var sec2 = h('div', { class: 'np-str-box' + (multi ? ' multi' : '') }, h('p', { class: 'np-str', text: o.struttura }));
@@ -1665,11 +1720,12 @@
 				l.forEach(function (v, q) {
 					k++;
 					var inp = h('input', { class: 'inp', id: 'nome-' + o.id + '-' + i + '-' + q, placeholder: 'Posto libero', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next', 'aria-label': 'Nominativo ' + k + (rr[q] ? ', ' + rr[q] : '') + ', ' + o.struttura + ', turno ' + turnoCorto(t),
-						oninput: function (e) { l[q] = e.target.value; sh.dirty = true; e.target.parentNode.classList.toggle('filled', !!e.target.value.trim()); count(); },
+						oninput: function (e) { l[q] = e.target.value; sh.dirty = true; e.target.parentNode.classList.toggle('filled', !!e.target.value.trim()); count(); suggerisci(e.target, l, q); },
+						onfocus: function (e) { suggerisci(e.target, l, q); }, onblur: function () { setTimeout(togliSug, 150); },
 						onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); var all = Array.prototype.slice.call(b.querySelectorAll('input.inp')), x = all.indexOf(e.target); if (all[x + 1]) all[x + 1].focus(); } } });
 					inp.value = v;
 					var extra = q >= sl.length;
-					var grip = h('button', { type: 'button', class: 'np-drag', 'aria-label': 'Sposta riga ' + k + ' (trascinate, oppure frecce su e giù)',
+					var grip = h('button', { type: 'button', class: 'np-drag', 'aria-label': 'Sposta riga ' + k + ' (trascina, oppure frecce su e giù)',
 						onpointerdown: function (e) { dragStart(e, oi, i, q); },
 						onkeydown: function (e) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); passo(oi, i, q, e.key === 'ArrowUp' ? -1 : 1); } } }, ico('grip'));
 					add(box, h('div', { class: 'np-line' + (v ? ' filled' : '') + (extra ? ' extra' : ''), 'data-o': oi, 'data-t': i, 'data-q': q },
@@ -1794,9 +1850,9 @@
 			h('button', { class: 'btn ghost', onclick: function (e) { save(true, e.currentTarget); } }, multi ? 'Salva e invia a ogni struttura' : (os[0].squadraInviata ? 'Salva e reinvia' : 'Salva e invia ' + aS(os[0].struttura)))),
 			h('button', { class: 'btn quiet wide', style: 'margin-top:8px', onclick: function () {
 				var txt = [dataTitolo(os[0].data)]; os.forEach(function (o, oi) { txt.push('', testoLista(o, pulite(oi), false)); });
-				copy(multi ? txt.join('\n') : testoLista(os[0], pulite(0), true), multi ? 'Liste copiate' : 'Lista copiata: incollatela dove volete');
+				copy(multi ? txt.join('\n') : testoLista(os[0], pulite(0), true), multi ? 'Liste copiate' : 'Lista copiata: incollala dove vuoi');
 			} }, ico('copy'), multi ? 'Copia tutte le liste' : 'Copia lista come testo'));
-		add(b, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:12px;text-align:center', text: multi ? 'Ogni struttura riceve solo la propria lista, e solo quando la inviate.' : 'Potete salvare anche una lista incompleta e finirla dopo. La struttura la vede solo quando la inviate.' }));
+		add(b, h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:12px;text-align:center', text: multi ? 'Ogni struttura riceve solo la propria lista, e solo quando la invii.' : 'Puoi salvare anche una lista incompleta e finirla dopo. La struttura la vede solo quando la invii.' }));
 		return sheetFrame(top, b);
 	}
 
@@ -1862,11 +1918,11 @@
 	}
 	function totTurno(s, t) { return s && s.modulo === 'ruoli' ? Object.keys(t.ruoli).reduce(function (a, r) { return a + (t.ruoli[r] || 0); }, 0) : t.unita; }
 	function turnoErr(s, t) {
-		if (s.tipo === 'banqueting' && !t.pasto) return 'Scegliete pranzo o cena';
-		if (!t.inizio) return s.tipo === 'banqueting' ? 'Scegliete l\'orario di arrivo in struttura' : 'Scegliete l\'orario di inizio';
-		if (s.tipo === 'ristorante' && !t.fine) return 'Scegliete l\'orario di fine';
+		if (s.tipo === 'banqueting' && !t.pasto) return V('Scegli', V('Scegli', 'Scegliete')) + ' pranzo o cena';
+		if (!t.inizio) return V('Scegli', V('Scegli', 'Scegliete')) + (s.tipo === 'banqueting' ? ' l\'orario di arrivo in struttura' : ' l\'orario di inizio');
+		if (s.tipo === 'ristorante' && !t.fine) return V('Scegli', V('Scegli', 'Scegliete')) + ' l\'orario di fine';
 		if (t.fine && t.fine === t.inizio) return 'Inizio e fine coincidono';
-		if (totTurno(s, t) < 1) return s.modulo === 'ruoli' ? 'Indicate almeno un ruolo' : 'Indicate quante persone servono';
+		if (totTurno(s, t) < 1) return V('Indica', 'Indicate') + (s.modulo === 'ruoli' ? ' almeno un ruolo' : ' quante persone servono');
 		return '';
 	}
 
@@ -1936,7 +1992,7 @@
 		var tot = w.turni.reduce(function (a, t) { return a + totTurno(s, t); }, 0);
 		var foot = h('div', { class: 'in' },
 			h('div', { class: 'tot' }, h('b', { text: w.step === 1 ? (w.giorni.length > 1 ? plur(w.giorni.length, 'giorno', 'giorni') : w.giorni.length ? dayShort(w.giorni[0]) : '—') : plur(tot, 'persona', 'persone') }),
-				h('span', { text: w.step === 1 ? (s ? s.nome : 'Scegliete la struttura') : plur(w.turni.length, 'turno', 'turni') + (w.giorni.length > 1 ? ' al giorno' : '') })));
+				h('span', { text: w.step === 1 ? (s ? s.nome : 'Scegli la struttura') : plur(w.turni.length, 'turno', 'turni') + (w.giorni.length > 1 ? ' al giorno' : '') })));
 		if (w.step < 3) add(foot, h('button', { class: 'btn', disabled: !wizCan(w.step), onclick: function () { w.step++; w.avanti = true; w.chiedi = false; renderWiz(); } }, 'Avanti', ico('next')));
 		else add(foot, h('button', { class: 'btn', disabled: !wizCan(2) || w.sending, onclick: sendWiz }, w.sending ? 'Invio…' : (w.id ? 'Salva modifiche' : w.giorni.length > 1 ? 'Invia ' + w.giorni.length + ' ordini' : 'Invia ordine')));
 		add(el, h('div', { class: 'bop-wiz-foot' }, foot));
@@ -1955,7 +2011,7 @@
 		if (OWNER && !w.id) {
 			add(wrap, h('label', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Struttura' }),
 				h('select', { class: 'inp', onchange: function (e) { w.strutturaId = e.target.value; w.turni = []; w.evento = ''; fixBanq(); renderWiz(); } },
-					h('option', { value: '', text: 'Scegliete la struttura' }), S.data.strutture.map(function (x) { return h('option', { value: x.id, selected: x.id === w.strutturaId, text: x.nome + (x.sospesa ? ' (sospesa)' : '') }); }),
+					h('option', { value: '', text: 'Scegli la struttura' }), S.data.strutture.map(function (x) { return h('option', { value: x.id, selected: x.id === w.strutturaId, text: x.nome + (x.sospesa ? ' (sospesa)' : '') }); }),
 					h('option', { value: 'occ', selected: w.strutturaId === 'occ', text: '+ Personalizza' }))));
 		}
 		if (OWNER && w.strutturaId === 'occ') {
@@ -1981,7 +2037,7 @@
 				h('span', { text: i === 0 ? 'Oggi' : i === 1 ? 'Domani' : GS[D.getDay()] }), h('b', { text: D.getDate() }), h('small', { text: c.n ? '● ' + MM[D.getMonth()].slice(0, 3) : MM[D.getMonth()].slice(0, 3) })));
 		})(addDays(t, i));
 		var other = h('input', { class: 'inp', type: 'date', min: OWNER ? null : t, onchange: function (e) { if (e.target.value && w.giorni.indexOf(e.target.value) < 0) toggle(e.target.value); }, 'aria-label': 'Altra data' });
-		add(wrap, h('div', { class: 'bop-field' }, h('span', { class: 't-label' }, multi ? 'Giorni del servizio' : 'Data del servizio', multi ? h('span', { class: 'opt', text: '  potete sceglierne più di uno' }) : null), chips,
+		add(wrap, h('div', { class: 'bop-field' }, h('span', { class: 't-label' }, multi ? 'Giorni del servizio' : 'Data del servizio', multi ? h('span', { class: 'opt', text: V('  puoi sceglierne più di uno', '  potete sceglierne più di uno') }) : null), chips,
 			h('div', { style: 'display:flex;align-items:center;gap:10px' }, h('span', { class: 'soft', style: 'font-size:14px;flex:0 0 auto', text: 'Altra data' }), other)));
 		if (w.giorni.length === 1) add(wrap, h('p', { class: 'muted', style: 'margin:-6px 0 22px', text: dayLong(w.giorni[0]) + (relDay(w.giorni[0]) ? ' · ' + relDay(w.giorni[0]).toLowerCase() : '') }));
 		if (!OWNER && !w.id && w.giorni.some(function (d) { return new Date(d + 'T12:00:00').getTime() - Date.now() < 48 * 36e5; }))
@@ -2024,19 +2080,19 @@
 				h('div', { class: 'bop-pasto', role: 'radiogroup', 'aria-label': 'Pranzo o cena' }, ['Pranzo', 'Cena'].map(function (x) {
 					return h('button', { type: 'button', role: 'radio', 'aria-checked': t.pasto === x ? 'true' : 'false', class: t.pasto === x ? 'on' : '', onclick: function () { t.pasto = x; renderWiz(); } }, x);
 				}))));
-			add(wrap, h('label', { class: 'bop-field', style: 'margin-bottom:22px' }, h('span', { class: 't-label', text: 'Arrivo in struttura' }), timeSel(t.inizio, function (v) { t.inizio = v; renderWiz(); }, 'Scegliete')));
+			add(wrap, h('label', { class: 'bop-field', style: 'margin-bottom:22px' }, h('span', { class: 't-label', text: 'Arrivo in struttura' }), timeSel(t.inizio, function (v) { t.inizio = v; renderWiz(); }, V('Scegli', 'Scegliete'))));
 			add(wrap, h('div', { class: 'bop-field' }, h('span', { class: 't-label', text: s.modulo === 'ruoli' ? 'Ruoli e quantità' : 'Persone' }), personale(s, t, renderWiz)));
 			return wrap;
 		}
 		add(wrap, h('div', { class: 'bop-head' }, h('span', { class: 't-label', text: '02 · Turni' }), h('h2', { class: 't-title', text: 'Turni del giorno' }),
-			h('p', { class: 'muted', style: 'margin-top:8px', text: w.giorni.length > 1 ? 'Aggiungete tutti i turni: valgono per ognuno dei ' + w.giorni.length + ' giorni scelti, un ordine per giorno.' : 'Aggiungete tutti i turni di ' + dayLong(wData(w)).toLowerCase() + ': partono in un unico ordine.' })));
-		if (!w.turni.length) add(wrap, empty('Nessun turno', 'Aggiungete il primo turno con orari e persone.'));
+			h('p', { class: 'muted', style: 'margin-top:8px', text: w.giorni.length > 1 ? V('Aggiungi', 'Aggiungete') + ' tutti i turni: valgono per ognuno dei ' + w.giorni.length + ' giorni scelti, un ordine per giorno.' : V('Aggiungi', 'Aggiungete') + ' tutti i turni di ' + dayLong(wData(w)).toLowerCase() + ': partono in un unico ordine.' })));
+		if (!w.turni.length) add(wrap, empty('Nessun turno', V('Aggiungi', 'Aggiungete') + ' il primo turno con orari e persone.'));
 		w.turni.forEach(function (t, i) {
 			add(wrap, h('div', { class: 'bop-turno no-n' },
 				h('div', { class: 'info' }, h('div', { class: 'ora', text: oraTurno(t) }), h('div', { class: 'det', text: detTurno(s, t) + (t.fine ? ' · ' + fmtOre(durata(t.inizio, t.fine)) + ' ore' : '') })),
 				h('div', { class: 'act' },
 					h('button', { 'aria-label': 'Modifica turno', onclick: function () { openTurno(i); } }, ico('edit')),
-					h('button', { 'aria-label': 'Duplica turno', disabled: w.turni.length >= C.maxTurni, onclick: function () { w.turni.splice(i + 1, 0, nuovoTurno(t)); renderWiz(); toast('Turno duplicato: cambiate gli orari'); openTurno(i + 1); } }, ico('copy')),
+					h('button', { 'aria-label': 'Duplica turno', disabled: w.turni.length >= C.maxTurni, onclick: function () { w.turni.splice(i + 1, 0, nuovoTurno(t)); renderWiz(); toast(V('Turno duplicato: cambia gli orari', 'Turno duplicato: cambiate gli orari')); openTurno(i + 1); } }, ico('copy')),
 					h('button', { 'aria-label': 'Elimina turno', onclick: function () { w.turni.splice(i, 1); renderWiz(); } }, ico('trash')))));
 		});
 		add(wrap, h('button', { class: 'bop-add', disabled: w.turni.length >= C.maxTurni, onclick: function () { openTurno(-1); } }, ico('plus'), w.turni.length ? 'Aggiungi un altro turno' : 'Aggiungi turno'));
@@ -2055,8 +2111,8 @@
 		var top = h('div', null, h('span', { class: 't-label', text: w.giorni.length > 1 ? plur(w.giorni.length, 'giorno', 'giorni') : dayLong(wData(w)) }), h('h2', { class: 't-title', style: 'margin-top:8px', text: t.inizio && t.fine ? turnoCorto(t) : (sh.i >= 0 ? 'Modifica turno' : 'Nuovo turno') }));
 		var b = h('div');
 		add(b, h('div', { class: 'bop-two', style: 'margin-bottom:8px' },
-			h('label', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Inizio' }), timeSel(t.inizio, function (v) { t.inizio = v; renderSheet(); }, 'Scegliete')),
-			h('label', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Fine' }), timeSel(t.fine, function (v) { t.fine = v; renderSheet(); }, 'Scegliete'))));
+			h('label', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Inizio' }), timeSel(t.inizio, function (v) { t.inizio = v; renderSheet(); }, V('Scegli', 'Scegliete'))),
+			h('label', { class: 'bop-field' }, h('span', { class: 't-label', text: 'Fine' }), timeSel(t.fine, function (v) { t.fine = v; renderSheet(); }, V('Scegli', 'Scegliete')))));
 		add(b, h('p', { class: 'soft', style: 'font-size:13.5px;margin:0 0 20px', text: t.inizio && t.fine && t.inizio !== t.fine ? fmtOre(durata(t.inizio, t.fine)) + ' ore' + (mins(t.fine) <= mins(t.inizio) ? ' · finisce dopo mezzanotte' : '') : 'Orari a mezz\'ora.' }));
 		add(b, h('div', { class: 'bop-field' }, h('span', { class: 't-label', text: s.modulo === 'ruoli' ? 'Ruoli e quantità' : 'Persone' }), personale(s, t, renderSheet)));
 		var err = turnoErr(s, t);
@@ -2075,10 +2131,10 @@
 		var w = S.wiz, wrap = h('div');
 		w.turni.forEach(function (t) { if (s.modulo === 'ruoli') t.unita = totTurno(s, t); });
 		var o = { evento: w.evento === 'Altro' ? 'Altro: ' + w.altro.trim() : w.evento, turni: w.turni, modulo: s.modulo, unita: w.turni.reduce(function (a, t) { return a + t.unita; }, 0), perGiorno: w.giorni.length > 1 };
-		add(wrap, h('div', { class: 'bop-head' }, h('span', { class: 't-label', text: '03 · Riepilogo' }), h('h2', { class: 't-title', text: 'Controllate e inviate' })));
+		add(wrap, h('div', { class: 'bop-head' }, h('span', { class: 't-label', text: '03 · Riepilogo' }), h('h2', { class: 't-title', text: V('Controlla e invia', 'Controllate e inviate') })));
 		var gia = s.occ ? [] : S.data.ordini.filter(function (x) { return x.strutturaId === s.id && w.giorni.indexOf(x.data) >= 0 && attivo(x) && x.id !== w.id; });
 		if (gia.length) add(wrap, h('div', { class: 'bop-warn' }, ico('alert'), h('div', null, h('b', { text: gia.length > 1 ? 'Ci sono già ' + gia.length + ' ordini per questi giorni' : 'C\'è già un ordine per questo giorno' }),
-			h('span', { text: gia.map(function (x) { return dayShort(x.data) + ' · n. ' + x.numero + ' · ' + plur(x.unita, 'persona', 'persone') + ' · ' + (STATI[x.stato] || x.stato); }).join('\n') + '\nControllate di non inviarlo due volte: se serve cambiare quello, aprite l\'ordine e modificatelo.' }))));
+			h('span', { text: gia.map(function (x) { return dayShort(x.data) + ' · n. ' + x.numero + ' · ' + plur(x.unita, 'persona', 'persone') + ' · ' + (STATI[x.stato] || x.stato); }).join('\n') + V('\nControlla di non inviarlo due volte: se serve cambiare quello, apri l\'ordine e modificalo.', '\nControllate di non inviarlo due volte: se serve cambiare quello, aprite l\'ordine e modificatelo.') }))));
 		var box = h('div', { class: 'bop-recap' });
 		var many = w.giorni.length > 1;
 		add(box, h('div', { class: 'hd' }, h('span', { class: 't-label', text: s.nome + (many ? '' : ' · ' + giornoSett(wData(w))) }), h('p', { class: 't-big', text: many ? plur(w.giorni.length, 'giorno', 'giorni') : giornoMese(wData(w)) }),

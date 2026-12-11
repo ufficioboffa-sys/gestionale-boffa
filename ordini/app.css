@@ -1,7 +1,7 @@
 /* Boffa Ordini · stile nero del manuale del brand */
 .bop{
   --bg:#111111; --panel:#1A1A1A; --panel2:#202020; --line:#2C2C2C; --line2:#3A3A3A;
-  --fg:#FFFFFF; --muted:#C9C9C9; --soft:#A8A8A8; --dim:#6E6E6E;
+  --fg:#FFFFFF; --muted:#C9C9C9; --soft:#A8A8A8; --dim:#8A8A8A;
   --display:'Josefin Sans',Arial,sans-serif; --text:'Jost',Arial,sans-serif;
   --r:14px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
   color:var(--fg); background:var(--bg); font:400 16px/1.5 var(--text);
@@ -26,7 +26,7 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop-gate p{color:var(--soft);margin:0}
 
 /* tipografia */
-.bop .t-label{font:500 11px/1.3 var(--text);letter-spacing:.3em;text-transform:uppercase;color:var(--soft)}
+.bop .t-label{font:500 12px/1.3 var(--text);letter-spacing:.3em;text-transform:uppercase;color:var(--soft)}
 .bop .t-title{font:600 22px/1.15 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0}
 .bop .t-big{font:600 30px/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0}
 .bop .t-num{font:600 34px/1 var(--display);letter-spacing:.02em}
@@ -138,7 +138,7 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop-chip.day{display:flex;flex-direction:column;align-items:center;min-width:62px;border-radius:14px;padding:10px 8px;gap:3px}
 .bop-chip.day span{font:500 9.5px/1 var(--text);letter-spacing:.2em;text-transform:uppercase;opacity:.75}
 .bop-chip.day b{font:600 22px/1 var(--display)}
-.bop-chip.day small{font-size:11px;opacity:.75}
+.bop-chip.day small{font-size:12px;opacity:.75}
 
 /* moduli */
 .bop-field{display:block;margin-bottom:18px}
@@ -224,7 +224,7 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop .btn.ghost{background:transparent;color:var(--fg);border-color:var(--line2)}
 .bop .btn.quiet{background:transparent;color:var(--soft);border-color:transparent}
 .bop .btn.danger{background:transparent;color:var(--fg);border-color:var(--fg)}
-.bop .btn.sm{min-height:42px;padding:0 14px;font-size:10.5px;border-radius:10px}
+.bop .btn.sm{min-height:42px;padding:0 14px;font-size:12px;border-radius:10px}
 .bop .btn.wide{width:100%}
 .bop-actions{display:flex;flex-direction:column;gap:8px;margin-top:20px}
 @media(min-width:560px){.bop-actions{flex-direction:row}.bop-actions .btn{flex:1}}
@@ -365,7 +365,7 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop-week .wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:12px;background:var(--panel);border:1px solid var(--line);min-width:0}
 .bop-week .wd span{font:500 9px/1 var(--text);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
 .bop-week .wd b{font:600 18px/1 var(--display)}
-.bop-week .wd small{font-size:10.5px;color:var(--dim);white-space:nowrap}
+.bop-week .wd small{font-size:12px;color:var(--dim);white-space:nowrap}
 .bop-week .wd.has small{color:var(--fg)}
 .bop-week .wd.has{border-color:var(--line2)}
 .bop-week .wd.today{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -555,11 +555,14 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .np-t{font:600 18px/1.4 var(--text);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--soft);margin:0 0 2px}
 .np-line{display:flex;align-items:center;gap:4px;min-height:44px;border-bottom:1px solid transparent;transition:border-color .2s}
 .np-line:focus-within{border-bottom-color:var(--line2)}
+.np-sug{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 10px 30px}
+.np-sug button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);font:400 15px/1 var(--text);cursor:pointer}
+.np-sug button:hover,.np-sug button:focus-visible{background:var(--fg);color:var(--bg)}
 .np-line .n{flex:0 0 auto;min-width:26px;font:400 18px/1 var(--text);color:var(--muted)}
 .np-line.filled .n{color:var(--fg)}
 .bop .np-line .inp{flex:1;min-width:0;min-height:44px;background:transparent;border:0;border-radius:0;padding:8px 0;font:400 18px/1.3 var(--text)}
 .bop .np-line .inp::placeholder{color:#555555}
-.np-line em{flex:0 0 auto;font-style:normal;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.np-line em{flex:0 0 auto;font-style:normal;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .np-line.filled em{color:var(--soft)}
 /* tendine chiuse: contenuto non cliccabile */
 .tl-body .tl-inner{visibility:hidden;transition:visibility 0s .38s}
@@ -705,10 +708,10 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop-top .who span,.bop-tabs button,.bop-hero .row span,.bop-seg button,.bop-prog span,.bop-wiz-foot .tot span,
 .bop-recap .total span,.bop-track span,.bop-strday .more,.bop .more-copy,.tl-n small,.tl-more,
 .bop-wbox .wk-cal,.bop-hero.rh .rh-u span,.bop-hero.rh .rh-go,.np-add,.bop-avvisi .av-t small,.bop-crono time{
-  font-family:var(--text);font-weight:500;font-size:11px;letter-spacing:.3em;text-transform:uppercase}
-.bop-week .wd span{font-size:11px;letter-spacing:.2em;font-weight:500}
-.tl-date em{font-size:11px;letter-spacing:.3em;font-weight:500}
-.np-line em{font-size:11px;letter-spacing:.3em;font-weight:500;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  font-family:var(--text);font-weight:500;font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+.bop-week .wd span{font-size:12px;letter-spacing:.2em;font-weight:500}
+.tl-date em{font-size:12px;letter-spacing:.3em;font-weight:500}
+.np-line em{font-size:12px;letter-spacing:.3em;font-weight:500;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bop-seg button{padding-left:4px;padding-right:4px}
 
 /* niente Jost in grassetto: il manuale prevede solo Regular e Medium */
@@ -717,7 +720,7 @@ body.bop-body{margin:0;background:#111111;min-height:100vh;min-height:100dvh}
 .bop-bell i{font-weight:500;font-size:11px;letter-spacing:0}
 .bop-pasto button{font:500 12px/1 var(--text);letter-spacing:.3em}
 .np-ghost b{font-weight:500}
-.np-ghost small{font-size:11px;letter-spacing:.12em}
+.np-ghost small{font-size:12px;letter-spacing:.12em}
 
 /* testi: 16px, interlinea 150% */
 .np-hint,.bop-avvisi .av-t span,.bop-sc .sc-mod,.bop-crono span{font-family:var(--text);font-weight:400;font-size:16px;line-height:1.5}
@@ -775,7 +778,7 @@ body.bop-body{overscroll-behavior-y:none}
 
 /* ---------- preavviso breve (meno di 48 ore) ---------- */
 .bop{--late:#FF5A4F}
-.bop-late{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--late);font:500 11px/1.3 var(--text);letter-spacing:.3em;text-transform:uppercase}
+.bop-late{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--late);font:500 12px/1.3 var(--text);letter-spacing:.3em;text-transform:uppercase}
 .bop-late::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--late);flex:0 0 auto}
 .bop-late.block{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0 0 24px;padding:12px 14px;border:1px solid var(--late);border-radius:12px;background:rgba(255,90,79,.08)}
 .bop-late.block::before{display:none}
@@ -939,10 +942,10 @@ body.bop-body{overscroll-behavior-y:none}
 /* v2.6 · barra in basso: 5 colonne identiche, tutto centrato */
 .bop-nav-in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;justify-items:center;max-width:520px}
 .bop-nav button,.bop-nav .fab{width:100%;min-width:0;margin-left:0;margin-right:0;padding:6px 0 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;
-  font-size:9px;letter-spacing:.16em;line-height:1;white-space:nowrap;text-align:center;text-indent:.16em}
+  font-size:10px;letter-spacing:.1em;line-height:1;white-space:nowrap;text-align:center;text-indent:.1em}
 .bop-nav .fab{margin-top:-30px}
 .bop-nav .fab i{margin:0 auto}
-@media (max-width:370px){.bop-nav button,.bop-nav .fab{font-size:8.5px;letter-spacing:.06em;text-indent:.06em}.bop-nav{left:8px;right:8px}}
+@media (max-width:370px){.bop-nav button,.bop-nav .fab{font-size:9.5px;letter-spacing:.04em;text-indent:.06em}.bop-nav{left:8px;right:8px}}
 
 /* v2.6 · notifiche */
 .bop-notif{display:flex;align-items:center;gap:14px}
@@ -961,7 +964,7 @@ body.bop-body{overscroll-behavior-y:none}
   .bop-full > .bop-nav{grid-column:1;grid-row:2;position:sticky;top:96px;left:auto;right:auto;bottom:auto;margin:28px 0 28px 28px;padding:14px;border-radius:24px}
   .bop-full .bop-nav-in{display:flex;flex-direction:column;align-items:stretch;gap:4px;max-width:none}
   .bop-full .bop-nav button,.bop-full .bop-nav .fab{flex-direction:row;justify-content:flex-start;gap:14px;width:100%;padding:13px 14px;margin:0;border-radius:14px;
-    font-size:11px;letter-spacing:.22em;text-indent:0;line-height:1;text-align:left}
+    font-size:12px;letter-spacing:.22em;text-indent:0;line-height:1;text-align:left}
   .bop-full .bop-nav button:hover{background:rgba(255,255,255,.05);color:var(--fg)}
   .bop-full .bop-nav button.on{background:rgba(255,255,255,.09)}
   .bop-full .bop-nav button svg{width:19px;height:19px;flex:0 0 auto}
@@ -995,13 +998,13 @@ body.bop-body{overscroll-behavior-y:none}
   .bop-full .nav-mod{display:block;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid rgba(255,255,255,.08)}
   .bop-full .nav-mod .mod-lab{padding:4px 6px 8px}
   .bop-full .nav-mod .mod-it{padding:10px 8px;width:100%;flex-direction:row;justify-content:flex-start;gap:12px;font-size:inherit;letter-spacing:normal;text-indent:0;margin:0}
-  .bop-full .nav-mod .mod-it b{font-size:11.5px}
-  .bop-full .nav-mod .mod-it small{font-size:11px}
+  .bop-full .nav-mod .mod-it b{font-size:12.5px}
+  .bop-full .nav-mod .mod-it small{font-size:12px}
 }
 .bop-full .nav-mod .mod-it{white-space:normal;align-items:flex-start}
 .bop-full .nav-mod .mod-it > svg{margin-top:1px}
-.bop-full .nav-mod .mod-it b{font-size:11px;letter-spacing:.14em;line-height:1.25}
-.bop-full .nav-mod .mod-it small{text-transform:none;letter-spacing:0;font-size:11.5px}
+.bop-full .nav-mod .mod-it b{font-size:12px;letter-spacing:.14em;line-height:1.25}
+.bop-full .nav-mod .mod-it small{text-transform:none;letter-spacing:0;font-size:12.5px}
 @media (min-width:1024px){.bop-full .bop-top .mod-btn{pointer-events:none}.bop-full .bop-top .mod-btn span svg{display:none}}
 
 /* v2.8 hero strutture come regia: etichetta non sotto il badge */
@@ -1089,7 +1092,7 @@ body.bop-body{overscroll-behavior-y:none}
 .tb-db tbody tr:hover,.tb-db tbody tr:active{background:var(--panel)}
 .tb-db tbody tr.off td{color:var(--dim)}
 .tb-db td.d b{display:block;font-weight:500;white-space:nowrap}
-.tb-db td.d small{display:block;font-size:11.5px;color:var(--soft);text-transform:capitalize}
+.tb-db td.d small{display:block;font-size:12.5px;color:var(--soft);text-transform:capitalize}
 .tb-db td.s{font-weight:500;white-space:nowrap}
 .tb-db td.o{white-space:nowrap}
 .tb-db td.r{min-width:160px;color:var(--soft)}
@@ -1123,3 +1126,6 @@ body.bop-body{overscroll-behavior-y:none}
 .np-line.dup{border-color:#E5484D!important}
 .np-line.dup input{color:#FF8A8D}
 .np-dup{margin:-4px 0 14px;font-size:13px;color:#FF8A8D;line-height:1.45}
+
+/* copie automatiche */
+.cp-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;width:100%}
