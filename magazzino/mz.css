@@ -54,3 +54,13 @@
 .bop .mz-hero-top{display:block}
 .bop .mz-hero-top .t-big{white-space:nowrap}
 .bop .mz-bar.big{width:100%;height:8px;margin:14px 0 2px}
+/* eventi del noleggio */
+.mz-st{flex:0 0 auto;font:500 11px/1 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 9px}
+.mz-st.on{background:#fff;color:#111;border-color:#fff}
+.bop-row.mz-off{opacity:.5}
+.mz-ko,.bop-step .lab small.mz-ko{color:#ff6b6f}
+.mz-q.mz-ko{color:#ff6b6f}
+.mz-giorno{display:flex;align-items:center;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
+.mz-giorno .inp{width:auto;flex:0 1 190px;min-height:44px}
+.bop-sheet input[type=date]{min-width:0;max-width:100%;box-sizing:border-box}
+.bop-two>label{min-width:0}

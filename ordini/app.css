@@ -1219,3 +1219,13 @@ body.bop-body{overscroll-behavior-y:none}
 .bop-autisti .au-chip svg{width:15px;height:15px}
 .bop-autisti .au-chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .bop-autisti .au-chip:disabled{opacity:.5}
+/* Oggi: da fare */
+.bop-oggi{margin:0 0 18px}
+.bop-oggi .bop-sec{margin-top:0}
+.bop-oggi .od-it{align-items:center;gap:14px}
+.bop-oggi .od-it>svg{width:18px;height:18px;flex:0 0 auto;color:var(--soft)}
+.bop-oggi .od-ico{flex:0 0 38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.bop-oggi .od-ico svg{width:18px;height:18px}
+.bop-oggi .od-it.flag .od-ico{background:#fff;color:#111;border-color:#fff}
+.bop-oggi .od-it .name{white-space:normal;overflow:visible;text-overflow:clip}
+@media (min-width:1180px){.bop-oggi .bop-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bop-oggi .bop-list>.bop-row{margin:0}}

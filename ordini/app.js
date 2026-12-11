@@ -888,6 +888,32 @@
 		return h('div', { class: 'bop-tl' }, out);
 	}
 
+	/* ---------- Oggi: tutto quello che aspetta te, in un posto solo ---------- */
+	function oggiDaFare(t, dom, gest, chi) {
+		var voci = [];
+		var riga = function (icona, titolo, sotto, fn, forte) {
+			voci.push(h('button', { class: 'bop-row od-it' + (forte ? ' flag' : ''), onclick: fn }, h('span', { class: 'od-ico' }, ico(icona)), h('div', { class: 'body' }, h('span', { class: 'name', text: titolo }), sotto ? h('span', { class: 'sub2', text: sotto }) : null), ico('next')));
+		};
+		if (gest.length) riga('bell', plur(gest.length, 'ordine da confermare', 'ordini da confermare'), gest.slice(0, 3).map(function (o) { return o.struttura; }).join(' · '), function () { S.filtro = 'gestire'; render(); }, true);
+		if (chi.length) riga('list', plur(chi.length, 'lista da inviare', 'liste da inviare'), chi.slice(0, 3).map(function (o) { return o.struttura + ' ' + giornoBreve(o.data); }).join(' · '), function () { S.filtro = 'chiusure'; render(); }, false);
+		var domani = S.data.ordini.filter(function (o) { return o.data === dom && attivo(o); });
+		var au = (S.data.giornate || {})[dom];
+		if (domani.length && !(au && au.autisti && au.autisti.length)) riga('cal', 'Chi guida domani', 'Non l\'hai ancora segnato nella giornata', function () { openGiorno(dom); }, false);
+		var nol = S.data.noleggio || [];
+		var mz = function (id) { return function () { location.href = '/magazzino/?ev=' + encodeURIComponent(id); }; };
+		nol.forEach(function (e) {
+			var dove = e.luogo ? ' · ' + e.luogo : '';
+			if (e.stato === 'prenotato' && (e.dal === t || e.dal === dom)) riga('grid', 'Consegna ' + (e.dal === t ? 'oggi' : 'domani') + ': ' + e.nome, 'Noleggio' + dove, mz(e.id), e.dal === t);
+			else if (e.stato === 'prenotato' && e.dal < t) riga('grid', e.nome + ': segna se è uscito', 'Consegna prevista ' + giornoBreve(e.dal) + dove, mz(e.id), true);
+			if (e.al === t || e.al === dom) riga('grid', 'Ritiro ' + (e.al === t ? 'oggi' : 'domani') + ': ' + e.nome, 'Noleggio' + dove, mz(e.id), false);
+			else if (e.stato === 'uscito' && e.al < t) riga('grid', e.nome + ': rientro da segnare', 'Ritiro previsto ' + giornoBreve(e.al) + dove, mz(e.id), true);
+		});
+		var box = h('section', { class: 'bop-oggi' }, h('div', { class: 'bop-sec' }, h('span', { class: 't-label', text: voci.length ? 'Da fare' : 'Da fare · tutto in ordine' })));
+		if (voci.length) add(box, h('div', { class: 'bop-list' }, voci));
+		return box;
+	}
+	function giornoBreve(d) { var x = dt(d); return x.getDate() + ' ' + MM[x.getMonth()].slice(0, 3); }
+
 	function vRegia() {
 		var L = S.data.ordini, t = today(), dom = addDays(t, 1), w7 = addDays(t, 8), f = S.filtro;
 		var strs = S.data.strutture;
@@ -903,6 +929,7 @@
 			add(wrap, h('button', { class: 'bop-banner', onclick: function () { go('strutture'); } }, ico('build'), h('div', null, h('b', { text: 'Aggiungi le strutture' }), h('span', { text: 'Ogni struttura riceve il suo link riservato.' })), ico('next')));
 		}
 		var cn3 = cardNotifiche(false); if (cn3) { cn3.style.marginBottom = '14px'; add(wrap, cn3); }
+		add(wrap, oggiDaFare(t, dom, gest, chi));
 		// sul computer: giornata e numeri affiancati, la settimana sotto
 		var rg = h('div', { class: 'rg-top' });
 		add(wrap, rg);

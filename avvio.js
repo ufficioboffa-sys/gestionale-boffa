@@ -15,6 +15,6 @@ accesso({ ruoli: ['amministratore', 'ordini'], vai: { magazzino: '/magazzino/', 
   cfg.oggi = ''; // la data di oggi la calcola il telefono
   window.BOP = { mode: 'owner', rest: REST_ORDINI, eventi: cfg.eventi, ruoli: cfg.ruoli, maxTurni: cfg.maxTurni, oggi: cfg.oggi,
     logo: '/assets/logo-riga-bianco.svg', vapid: cfg.vapid, sw: '/sw.js', token, esci, ruolo: profilo.ruolo, utente: profilo.nome || '' };
-  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=153734b7cc'; document.body.appendChild(s);
-  if (profilo.ruolo === 'amministratore') prepara(['/magazzino/', '/magazzino/app.min.js?v=379fb334da']);
+  const s = document.createElement('script'); s.src = '/ordini/app.min.js?v=2734b3af69'; document.body.appendChild(s);
+  if (profilo.ruolo === 'amministratore') prepara(['/magazzino/', '/magazzino/app.min.js?v=25231ea1e6']);
 } });

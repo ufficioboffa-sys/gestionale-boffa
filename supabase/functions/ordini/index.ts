@@ -263,7 +263,15 @@ async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const tit = await titolare();
   const team = tutti.filter(a => a.ruolo !== 'struttura').map(({ struttura_id: _x, ...a }) => ({ ...a, tu: a.user_id === uid, titolare: a.user_id === tit }));
   const teamInviti = inv.filter(i => i.ruolo !== 'struttura').map(i => ({ id: i.id, nome: i.nome, ruolo: i.ruolo, scade: i.scade_il }));
-  return { ...base, strutture: strs, email: '', linkAttivi: await linkAttivi(), team, teamInviti };
+  return { ...base, strutture: strs, email: '', linkAttivi: await linkAttivi(), team, teamInviti, noleggio: await noleggioOggi() };
+}
+// per la schermata "Oggi": eventi del noleggio da consegnare o ritirare oggi e domani, e quelli rimasti indietro
+async function noleggioOggi() {
+  try {
+    const t = oggi();
+    return must(await sb.from('mz_eventi').select('id,nome,luogo,dal,al,stato').in('stato', ['prenotato', 'uscito'])
+      .lte('dal', piuGiorni(t, 1)).gte('al', piuGiorni(t, -60)).order('dal').limit(60)) as D[];
+  } catch (_e) { return []; } // il magazzino non deve mai bloccare lo Staffing
 }
 const occ = (inp: D): S => ({ id: 'occ', nome: txt(inp.nomeEvento, 80), luogo: txt(inp.luogo, 120), tipo: 'ristorante', modulo: 'unita', token: '', sospesa: false, visto: 0 });
 async function admCreate(inp: D, coda: Avviso[]) {
@@ -562,7 +570,7 @@ async function exportDati(app: string) {
 function csv(righe: D[]) {
   if (!righe.length) return '';
   const q = (v: unknown) => { const s = typeof v === 'boolean' ? (v ? 'si' : 'no') : String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  return '﻿' + [Object.keys(righe[0]).map(q).join(';'), ...righe.map(r => Object.values(r).map(q).join(';'))].join('\n') + '\n';
+  return '\uFEFF' + [Object.keys(righe[0]).map(q).join(';'), ...righe.map(r => Object.values(r).map(q).join(';'))].join('\n') + '\n';
 }
 async function admExport(formato: string | null, app: string) {
   const x = await exportDati(app);
