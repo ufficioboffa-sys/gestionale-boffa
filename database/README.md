@@ -11,3 +11,7 @@ Le modifiche al database sono applicate come "migrazioni" e si vedono in Supabas
 Lo schema di partenza del magazzino è in `magazzino-schema-originale.sql`.
 
 Principio: le giacenze non si scrivono mai a mano, sono la somma dei movimenti.
+| `sicurezza_funzioni_private` | Funzioni dei ruoli spostate nello schema `private`, non raggiungibili dall'esterno. |
+| `magazzino_movimento_unico` | Funzione `mz_esegui`: un movimento si salva tutto insieme o niente, e nessuna giacenza va sotto zero. File in `migrazioni/`. |
+| `copie_sicurezza_settimanali` | Copia automatica di tutti i dati ogni domenica (`private.copie`), scaricabile da Staffing › Strutture. |
+| `staffing_autisti_giornata` | Tabella `ord_giornate`: chi guida in ogni giornata. |

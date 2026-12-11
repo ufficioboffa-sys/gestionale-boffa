@@ -75,6 +75,14 @@ async function salva(id: number, d: D, extra: D = {}) {
   const x = pulito(d);
   must(await sb.from('ord_ordini').update({ d: x, struttura_id: x.strutturaId, data: x.data, ...extra }).eq('id', id));
 }
+// due persone sullo stesso ordine: se è cambiato dopo che l'hai aperto, non si sovrascrive il lavoro dell'altro
+function nonCambiato(d: D, inp: D, tu: boolean) {
+  const base = Number(inp.base) || 0;
+  if (!base || !d.aggiornato || Number(d.aggiornato) === base) return;
+  const chi = d.ultimoDa ? String(d.ultimoDa) : '';
+  throw new Err(tu ? `Questo ordine è appena stato cambiato${chi ? ' da ' + chi : ''}. Ho ricaricato i dati: controlla e rifai la modifica.`
+    : `Questo ordine è appena stato cambiato${chi ? ' da ' + chi : ''}. Abbiamo ricaricato i dati: controllate e rifate la modifica.`, 409);
+}
 async function riga(id: number) { return must(await sb.from('ord_ordini').select('*').eq('id', id).maybeSingle()) as D | null; }
 async function query(sid: string | null, giorni = 400) {
   let q = sb.from('ord_ordini').select('*').gte('data', piuGiorni(oggi(), -giorni)).order('data').order('id').limit(800);
@@ -207,6 +215,7 @@ async function dirCreate(s: S, inp: D, coda: Avviso[]) {
 async function dirUpdate(s: S, id: number, inp: D, coda: Avviso[]) {
   const r = await riga(id); if (!r || r.struttura_id !== s.id) throw new Err('Ordine non trovato', 404);
   let d = toArray(r, false); const az = inp.azione ?? 'modifica'; const today = oggi();
+  if (az !== 'vista') nonCambiato(d, inp, false);
   if (az === 'annulla') {
     if (d.data < today || d.stato === 'annullato') throw new Err('Questo ordine non si può più annullare.');
     d.stato = 'annullato'; evento(d, 'adm', 'annullato', 'Ordine annullato dal direttore', coda);
@@ -234,7 +243,7 @@ async function dirUpdate(s: S, id: number, inp: D, coda: Avviso[]) {
     const cosa = diff(d, f); d = { ...d, ...f };
     evento(d, 'adm', 'modificato', (dopo ? 'Modificato dopo la conferma' : 'Ordine modificato dal direttore') + (cosa ? ' · ' + cosa : ''), coda);
   }
-  d.aggiornato = now(); await salva(id, d);
+  d.aggiornato = now(); d.ultimoDa = s.nome; await salva(id, d);
   return toArray((await riga(id))!, false);
 }
 
@@ -242,7 +251,7 @@ const linkOf = (s: S, app: string) => app + '/s/' + s.token;
 async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const list = (await query(null, 400)).map(r => toArray(r, true));
   const io = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null;
-  const base = { ruolo, utente: io?.nome || '', titolare: uid === await titolare(), ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0) };
+  const base = { ruolo, utente: io?.nome || '', titolare: uid === await titolare(), ordini: list, oggi: oggi(), visto: +((await imp('visto:' + uid)) ?? 0), persone: await rubrica(), giornate: await giornate() };
   if (ruolo !== 'amministratore') return { ...base, strutture: Object.values(await strutture()).map(s => ({ ...publicStruttura(s), sospesa: s.sospesa })) };
   const strs = Object.values(await strutture()).map(s => ({ id: s.id, nome: s.nome, tipo: s.tipo, modulo: s.modulo, token: s.token, sospesa: s.sospesa, visto: s.visto, link: linkOf(s, app) }));
   const tutti = await accessi(['struttura', 'amministratore', 'ordini']);
@@ -254,24 +263,33 @@ async function admGet(uid: string, app: string, ruolo = 'amministratore') {
   const tit = await titolare();
   const team = tutti.filter(a => a.ruolo !== 'struttura').map(({ struttura_id: _x, ...a }) => ({ ...a, tu: a.user_id === uid, titolare: a.user_id === tit }));
   const teamInviti = inv.filter(i => i.ruolo !== 'struttura').map(i => ({ id: i.id, nome: i.nome, ruolo: i.ruolo, scade: i.scade_il }));
-  return { ...base, strutture: strs, email: '', linkAttivi: await linkAttivi(), team, teamInviti };
+  return { ...base, strutture: strs, email: '', linkAttivi: await linkAttivi(), team, teamInviti, noleggio: await noleggioOggi() };
+}
+// per la schermata "Oggi": eventi del noleggio da consegnare o ritirare oggi e domani, e quelli rimasti indietro
+async function noleggioOggi() {
+  try {
+    const t = oggi();
+    return must(await sb.from('mz_eventi').select('id,nome,luogo,dal,al,stato').in('stato', ['prenotato', 'uscito'])
+      .lte('dal', piuGiorni(t, 1)).gte('al', piuGiorni(t, -60)).order('dal').limit(60)) as D[];
+  } catch (_e) { return []; } // il magazzino non deve mai bloccare lo Staffing
 }
 const occ = (inp: D): S => ({ id: 'occ', nome: txt(inp.nomeEvento, 80), luogo: txt(inp.luogo, 120), tipo: 'ristorante', modulo: 'unita', token: '', sospesa: false, visto: 0 });
 async function admCreate(inp: D, coda: Avviso[]) {
   const all = await strutture();
   let s: S | null = all[inp.strutturaId ?? ''] ?? null;
   if (inp.strutturaId === 'occ') s = occ(inp);
-  if (!s) throw new Err('Scegliete la struttura.');
-  if (s.id === 'occ' && !s.nome) throw new Err('Scrivete il nome.');
+  if (!s) throw new Err('Scegli la struttura.');
+  if (s.id === 'occ' && !s.nome) throw new Err('Scrivi il nome.');
   const [f, errs] = cleanFields(inp, s);
   if (s.id === 'occ') { f.evento = s.luogo; f.occasionale = true; }
   if (errs.length) throw new Err('Mancano: ' + errs.join(', ') + '.');
   return toArray(await nuovo(f, true, coda), true);
 }
 const TXT_STATO: D = { confermato: 'Ordine confermato', pronto: 'Ordine confermato', nondisp: 'Ordine negato', annullato: 'Ordine annullato da Boffa Eventi', inviato: 'Ordine riportato in attesa' };
-async function admUpdate(id: number, inp: D, coda: Avviso[]) {
+async function admUpdate(id: number, inp: D, coda: Avviso[], chi = '') {
   const r = await riga(id); if (!r) throw new Err('Ordine non trovato', 404);
   let d = toArray(r, true); const extra: D = {};
+  nonCambiato(d, inp, true);
   if (inp.stato != null && STATI.includes(inp.stato)) {
     if (inp.stato !== d.stato) evento(d, 'dir', inp.stato, TXT_STATO[inp.stato], coda);
     d.stato = inp.stato; d.modificato = false;
@@ -290,7 +308,7 @@ async function admUpdate(id: number, inp: D, coda: Avviso[]) {
   if (inp.invia_squadra) {
     const n = Array.isArray(nom) ? nom : [];
     const tot = n.reduce((t: number, l: D) => t + (Array.isArray(l) ? l.filter((x: string) => String(x).length > 0).length : 0), 0);
-    if (tot < 1) throw new Err('Inserite almeno un nominativo prima di inviare la lista.');
+    if (tot < 1) throw new Err('Inserisci almeno un nominativo prima di inviare la lista.');
     evento(d, 'dir', 'lista', d.squadraInviata ? 'Lista nominativi aggiornata' : 'Lista nominativi arrivata', coda);
     d.squadra = n; d.squadraRuoli = Array.isArray(rr) ? rr : null; d.squadraInviata = now();
     if (d.stato === 'inviato') d.stato = 'confermato';
@@ -307,7 +325,7 @@ async function admUpdate(id: number, inp: D, coda: Avviso[]) {
     evento(d, 'dir', 'modificato', 'Turni modificati da Boffa Eventi', coda);
   }
   if (inp.riapri) d.chiusura = null;
-  d.aggiornato = now(); await salva(id, d, extra);
+  d.aggiornato = now(); if (chi) d.ultimoDa = chi; await salva(id, d, extra);
   return toArray((await riga(id))!, true);
 }
 // eliminare del tutto un ordine: solo il titolare. Se la struttura lo aspettava ancora, riceve l'avviso.
@@ -344,7 +362,7 @@ async function admAccessi(inp: D, all: Record<string, S>) {
   if (az === 'link_attivi') { await setImp('link_attivi', !!inp.attivi); return; }
   if (az === 'accesso_nuovo') {
     const sid = String(inp.id ?? ''); if (!all[sid]) throw new Err('Struttura non trovata', 404);
-    const email = txt(inp.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Err('Scrivete un indirizzo email valido.');
+    const email = txt(inp.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Err('Scrivi un indirizzo email valido.');
     const password = pwOk(inp.password);
     const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
     if (error) throw new Err(/already|registered|exists/i.test(error.message) ? 'Questa email ha già un accesso al gestionale.' : 'Accesso non creato: ' + error.message);
@@ -369,7 +387,7 @@ async function admStrutture(inp: D, uid: string, app: string) {
   if (/^(accesso_|link_attivi$)/.test(az)) { await admAccessi(inp, all); return admGet(uid, app); }
   if (/^(invito_|team_)/.test(az)) { const invito = await admTeam(inp, all, uid, app); return { ...(await admGet(uid, app)), invito }; }
   if (az === 'aggiungi') {
-    const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivete il nome della struttura.');
+    const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivi il nome della struttura.');
     must(await sb.from('ord_strutture').insert({ id: nuovoIdStruttura(), nome, tipo: inp.tipo === 'ristorante' ? 'ristorante' : 'banqueting', modulo: inp.modulo === 'ruoli' ? 'ruoli' : 'unita', token: nuovoToken(), ordine: Object.keys(all).length + 1 }));
   } else if (az !== 'email') {
     const id = String(inp.id ?? ''); if (!all[id]) throw new Err('Struttura non trovata', 404);
@@ -421,7 +439,7 @@ async function admTeam(inp: D, all: Record<string, S>, uid: string, app: string)
   }
   if (az === 'team_invito') {
     const ruolo = inp.ruolo === 'amministratore' ? 'amministratore' : 'ordini';
-    const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivete il nome.');
+    const nome = txt(inp.nome, 80); if (!nome) throw new Err('Scrivi il nome.');
     if (ruolo === 'amministratore' && await amministratoriOccupati() >= 2) throw new Err('Ci sono già due amministratori: è il massimo.');
     return nuovoInvito(ruolo, app, null, nome);
   }
@@ -456,7 +474,7 @@ async function invitoInfo(t: string) {
 }
 async function invitoUsa(inp: D) {
   const i = await invitoDa(String(inp.t || ''));
-  const email = txt(inp.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Err('Scrivete un indirizzo email valido.');
+  const email = txt(inp.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Err('Scrivi un indirizzo email valido.');
   const password = pwOk(inp.password);
   const all = await strutture();
   if (i.ruolo === 'struttura' && (!i.struttura_id || !all[i.struttura_id])) throw new Err('Questa struttura non c\'è più.', 410);
@@ -552,7 +570,7 @@ async function exportDati(app: string) {
 function csv(righe: D[]) {
   if (!righe.length) return '';
   const q = (v: unknown) => { const s = typeof v === 'boolean' ? (v ? 'si' : 'no') : String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  return '﻿' + [Object.keys(righe[0]).map(q).join(';'), ...righe.map(r => Object.values(r).map(q).join(';'))].join('\n') + '\n';
+  return '\uFEFF' + [Object.keys(righe[0]).map(q).join(';'), ...righe.map(r => Object.values(r).map(q).join(';'))].join('\n') + '\n';
 }
 async function admExport(formato: string | null, app: string) {
   const x = await exportDati(app);
@@ -567,6 +585,19 @@ async function admExport(formato: string | null, app: string) {
   return { nome: 'boffa-ordini-' + oggi() + '.csv', csv: csv(righe), conteggi: x.conteggi };
 }
 
+async function nomeUtente(uid: string) { const p = must(await sb.from('profili').select('nome').eq('user_id', uid).maybeSingle()) as D | null; return p?.nome || ''; }
+// chi guida: un elenco di nomi per giornata
+async function giornate() {
+  const r = must(await sb.from('ord_giornate').select('data,autisti').gte('data', piuGiorni(oggi(), -60)).lte('data', piuGiorni(oggi(), 120))) as D[];
+  const o: D = {}; r.forEach(x => o[x.data] = { autisti: x.autisti || [] }); return o;
+}
+async function salvaGiornata(inp: D, chi: string) {
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(inp.data ?? '') ? inp.data : ''; if (!data) throw new Err('Giornata non valida.');
+  const visti: D = {}; const autisti = (Array.isArray(inp.autisti) ? inp.autisti : []).slice(0, 40).map((n: unknown) => txt(n, 80)).filter((n: string) => { const k = n.toLowerCase(); if (!n || visti[k]) return false; visti[k] = 1; return true; });
+  must(await sb.from('ord_giornate').upsert({ data, autisti, aggiornato_il: new Date().toISOString(), aggiornato_da: chi || null }));
+  return { autisti };
+}
+async function rubrica() { const r = must(await sb.from('persone').select('nome').order('nome').limit(5000)) as D[]; return r.map(x => x.nome); }
 // ---------- accesso del titolare ----------
 // amministratore (titolare o secondo amministratore) oppure ordini (solo dashboard ordini)
 async function utente(req: Request): Promise<{ uid: string; ruolo: string } | null> {
@@ -602,7 +633,7 @@ Deno.serve(async (req) => {
   try {
     const body: D = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     let out: unknown;
-    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export|persone)(?:\/(\d+))?)?\/?$/);
+    const m = path.match(/^\/(dir|admin)(?:\/(ordini|visto|push|strutture|export|persone|copie|giornate)(?:\/(\d+))?)?\/?$/);
     if (path === '/invito') return json(req.method === 'POST' ? await invitoUsa(body) : await invitoInfo(url.searchParams.get('t') || ''));
     if (path === '/manifest') {
       const s = await byToken(url.searchParams.get('k') || ''); const o = /^https:\/\/[a-z0-9.-]+$/i.test(url.searchParams.get('o') || '') ? url.searchParams.get('o')! : await appUrl();
@@ -630,18 +661,21 @@ Deno.serve(async (req) => {
       const u = await utente(req);
       if (!u) throw new Err('Accesso riservato: entra con il tuo account.', 401);
       const uid = u.uid;
-      if (u.ruolo !== 'amministratore' && ['strutture', 'export', 'persone'].includes(cosa || '')) throw new Err('Questa sezione è riservata agli amministratori.', 403);
+      if (u.ruolo !== 'amministratore' && ['strutture', 'export', 'persone', 'copie'].includes(cosa || '')) throw new Err('Questa sezione è riservata agli amministratori.', 403);
       const o = origine(req); if (o && !cosa && req.method === 'GET' && u.ruolo === 'amministratore') await setImp('app_url', o);
       const app = o || await appUrl();
       if (!cosa && req.method === 'GET') out = await admGet(uid, app, u.ruolo);
       else if (cosa === 'persone') out = await admPersone();
+      else if (cosa === 'giornate') out = await salvaGiornata(body, await nomeUtente(uid));
+      else if (cosa === 'copie' && !id) out = { copie: must(await sb.rpc('copie_elenco')) };
+      else if (cosa === 'copie' && id) out = must(await sb.rpc('copia_dati', { cid: id }));
       else if (cosa === 'visto') { const v = now(); await setImp('visto:' + uid, v); out = { visto: v }; }
       else if (cosa === 'push') out = await salvaAbbonamento('adm', body, app);
       else if (cosa === 'strutture') out = await admStrutture(body, uid, app);
       else if (cosa === 'export') out = await admExport(url.searchParams.get('formato'), app);
       else if (cosa === 'ordini' && !id) out = await admCreate(body, coda);
       else if (cosa === 'ordini' && id && body.elimina === true) out = await admElimina(id, uid, coda);
-      else if (cosa === 'ordini' && id) out = await admUpdate(id, body, coda);
+      else if (cosa === 'ordini' && id) out = await admUpdate(id, body, coda, await nomeUtente(uid));
       else throw new Err('Non trovato', 404);
     }
     if (coda.length) { const p = inviaPush(coda); const er = (globalThis as any).EdgeRuntime; if (er?.waitUntil) er.waitUntil(p); else await p; }
@@ -649,6 +683,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof Err) return json({ message: e.message }, e.code);
     console.error(e);
-    return json({ message: 'Operazione non riuscita. Riprovate tra poco.' }, 500);
+    return json({ message: 'Operazione non riuscita: riprovare tra poco.' }, 500);
   }
 });
