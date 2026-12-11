@@ -293,7 +293,7 @@
 	function voceModulo(m, chiudi) {
 		var cur = m === modAttivo();
 		return h('button', { class: 'mod-it' + (cur ? ' on' : '') + (m.attivo ? '' : ' off'), role: 'menuitem', disabled: !m.attivo && !cur,
-			onclick: function () { if (chiudi) chiudi(); if (cur) return; if (m.url) { location.href = m.url; return; } if (!m.attivo) { toast(m.nome + ' è in arrivo'); return; } go(m.id === 'persone' ? 'persone' : 'regia'); } },
+			onclick: function () { if (chiudi) chiudi(); if (cur) return; if (m.url) { root.classList.add('gx-esce'); location.href = m.url; return; } if (!m.attivo) { toast(m.nome + ' è in arrivo'); return; } go(m.id === 'persone' ? 'persone' : 'regia'); } },
 			ico(m.ico), h('span', null, h('b', { text: m.nome }), h('small', { text: cur ? 'Aperto ora' : m.sub })), cur ? ico('check') : null);
 	}
 	function voceEsci() {
@@ -928,13 +928,14 @@
 		if (!strs.length) {
 			add(wrap, h('button', { class: 'bop-banner', onclick: function () { go('strutture'); } }, ico('build'), h('div', null, h('b', { text: 'Aggiungi le strutture' }), h('span', { text: 'Ogni struttura riceve il suo link riservato.' })), ico('next')));
 		}
+		// la settimana in cima: si sceglie subito il giorno
+		var wk = weekScroller(t, S.regSel || dom, function (d) { S.regSel = (S.regSel === d) ? null : d; S.swap = true; render(); }); wk.classList.add('rg-week'); add(wrap, wk);
 		var cn3 = cardNotifiche(false); if (cn3) { cn3.style.marginBottom = '14px'; add(wrap, cn3); }
 		add(wrap, oggiDaFare(t, dom, gest, chi));
 		// sul computer: giornata e numeri affiancati, la settimana sotto
 		var rg = h('div', { class: 'rg-top' });
 		add(wrap, rg);
 		add(rg, regiaHero(t, dom));
-		add(rg, weekScroller(t, S.regSel || dom, function (d) { S.regSel = (S.regSel === d) ? null : d; S.swap = true; render(); }));
 		add(rg, h('div', { class: 'bop-kpis k4', style: 'margin:22px 0 22px' },
 			kpi('Da confermare', gest.length, plur(gest.length, 'ordine', 'ordini'), gest.length > 0, function () { S.filtro = 'gestire'; render(); }),
 			kpi(cap(MM[dt(t).getMonth()]), L.filter(function (o) { return o.data.slice(0, 7) === t.slice(0, 7) && attivo(o) && byStr(o); }).reduce(function (a, o) { return a + o.unita; }, 0), 'unità nel mese', false, function () { go('riepilogo'); }),
@@ -1408,9 +1409,11 @@
 	function vPersone() {
 		var wrap = h('div'), t = today();
 		var F = S.pf || (S.pf = { per: t.slice(0, 7), str: '', q: '', vista: 'persone' });
+		// l'ultima copia salvata sul telefono si mostra subito, poi si aggiorna
+		if (!S.pers) { try { var cp = JSON.parse(localStorage.getItem('bop-c-persone') || 'null'); if (cp && cp.persone) { S.pers = cp; S.persLen = JSON.stringify(cp).length; } } catch (e) { } }
 		if (!S.pers || S.persFetch) {
 			S.persFetch = false;
-			api('/admin/persone').then(function (r) { var prima = !S.pers; S.pers = r; if (S.view === 'persone' && !S.sheet && !S.wiz && (prima || JSON.stringify(r).length !== S.persLen)) { S.anim = prima; render(); } S.persLen = JSON.stringify(r).length; },
+			api('/admin/persone').then(function (r) { var prima = !S.pers; S.pers = r; if (S.view === 'persone' && !S.sheet && !S.wiz && (prima || JSON.stringify(r).length !== S.persLen)) { S.anim = prima; render(); } S.persLen = JSON.stringify(r).length; try { localStorage.setItem('bop-c-persone', JSON.stringify(r)); } catch (e) { } },
 				function (e) { toast(e.message, true); });
 		}
 		var xl = h('button', { class: 'btn sm quiet', onclick: function () { excelPersone(); } }, ico('copy'), 'Excel');
@@ -2012,14 +2015,21 @@
 		preset = preset || {};
 		var w = { step: 1, id: null, strutturaId: OWNER ? (S.fStr || (S.data.strutture.length === 1 ? S.data.strutture[0].id : !S.data.strutture.length ? 'occ' : '')) : '', giorni: (preset.giorni || []).slice(), evento: '', altro: '', turni: [], note: '', done: null, nomeEvento: '', luogo: '' };
 		var src = o || preset.copia;
-		if (src) {
-			w.strutturaId = src.strutturaId; w.note = src.note || '';
-			if (src.strutturaId === 'occ') { w.nomeEvento = src.struttura || ''; w.luogo = src.evento || ''; }
-			if (src.evento && src.strutturaId !== 'occ') { if (src.evento.indexOf('Altro') === 0) { w.evento = 'Altro'; w.altro = src.evento.replace(/^Altro:?\s*/, ''); } else w.evento = src.evento; }
-			w.turni = src.turni.map(function (t) { return { inizio: t.inizio, fine: t.fine, unita: t.unita, ruoli: Object.assign({}, t.ruoli) }; });
-		}
+		if (src) copiaDa(w, src);
 		if (o) { w.id = o.id; w.giorni = [o.data]; w.step = 3; }
 		S.wiz = w; fixBanq(); renderWiz();
+	}
+	// prende struttura, evento, turni e note da un ordine già fatto
+	function copiaDa(w, src) {
+		w.strutturaId = src.strutturaId; w.note = src.note || ''; w.copiaDi = src.id;
+		if (src.strutturaId === 'occ') { w.nomeEvento = src.struttura || ''; w.luogo = src.evento || ''; }
+		if (src.evento && src.strutturaId !== 'occ') { if (src.evento.indexOf('Altro') === 0) { w.evento = 'Altro'; w.altro = src.evento.replace(/^Altro:?\s*/, ''); } else w.evento = src.evento; }
+		w.turni = src.turni.map(function (t) { return { inizio: t.inizio, fine: t.fine, unita: t.unita, ruoli: Object.assign({}, t.ruoli) }; });
+	}
+	// l'ultimo ordine valido di una struttura, per ripeterlo con un tocco
+	function ultimoDi(sid) {
+		var l = S.data.ordini.filter(function (o) { return o.strutturaId === sid && o.stato !== 'annullato' && o.stato !== 'nondisp'; });
+		return l.length ? l.reduce(function (a, b) { return b.data > a.data || (b.data === a.data && b.id > a.id) ? b : a; }) : null;
 	}
 	function wData(w) { return w.giorni[0] || ''; }
 	function fixBanq() {
@@ -2095,6 +2105,13 @@
 				h('select', { class: 'inp', onchange: function (e) { w.strutturaId = e.target.value; w.turni = []; w.evento = ''; fixBanq(); renderWiz(); } },
 					h('option', { value: '', text: 'Scegli la struttura' }), S.data.strutture.map(function (x) { return h('option', { value: x.id, selected: x.id === w.strutturaId, text: x.nome + (x.sospesa ? ' (sospesa)' : '') }); }),
 					h('option', { value: 'occ', selected: w.strutturaId === 'occ', text: '+ Personalizza' }))));
+		}
+		var ult = OWNER && !w.id && w.strutturaId && w.strutturaId !== 'occ' ? ultimoDi(w.strutturaId) : null;
+		if (ult) {
+			var giaCopiato = w.copiaDi === ult.id;
+			add(wrap, h('button', { class: 'bop-ripeti' + (giaCopiato ? ' on' : ''), type: 'button', onclick: function () { if (giaCopiato) return; copiaDa(w, ult); fixBanq(); renderWiz(); toast('Turni copiati: scegli il giorno'); } },
+				ico(giaCopiato ? 'check' : 'copy'), h('span', null, h('b', { text: giaCopiato ? 'Copiato dall\'ultimo ordine' : 'Ripeti l\'ultimo ordine' }),
+					h('small', { text: dayShort(ult.data) + ' · ' + plur(ult.unita, 'unità', 'unità') + (ult.evento ? ' · ' + ult.evento : '') + ' · ' + plur(ult.turni.length, 'turno', 'turni') }))));
 		}
 		if (OWNER && w.strutturaId === 'occ') {
 			var upd = function () { var b = document.querySelector('.bop-wiz-foot .btn'); if (b) b.disabled = !wizCan(1); };

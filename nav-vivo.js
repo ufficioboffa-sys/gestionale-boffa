@@ -45,7 +45,9 @@
     }
     titoli(inn);
     // entrata a cascata delle voci, solo la prima volta
-    if (!app.dataset.navIn) {
+    // entrata a cascata solo al primo ingresso: passando da una sezione all'altra il menu resta fermo
+    var giaVisto = false; try { giaVisto = sessionStorage.getItem('gx-nav-in') === '1'; sessionStorage.setItem('gx-nav-in', '1'); } catch (e) {}
+    if (!app.dataset.navIn && !giaVisto) {
       app.dataset.navIn = '1';
       [].forEach.call(inn.querySelectorAll(':scope > button, .nav-mod .mod-it, .nav-mod .mod-lab'), function (el, i) { el.style.setProperty('--i', i); el.classList.add('nav-in'); });
     }

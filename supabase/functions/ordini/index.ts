@@ -597,6 +597,39 @@ async function salvaGiornata(inp: D, chi: string) {
   must(await sb.from('ord_giornate').upsert({ data, autisti, aggiornato_il: new Date().toISOString(), aggiornato_da: chi || null }));
   return { autisti };
 }
+// ---------- promemoria automatici (li chiama il database ogni ora) ----------
+// alle 19 (ora italiana) al team: liste di domani da inviare e ordini che aspettano conferma da più di un giorno;
+// alle 10 alle strutture: servizi degli ultimi giorni ancora da chiudere. Ognuno parte una volta sola al giorno.
+const oraRoma = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hour12: false }).format(new Date()));
+async function unaVolta(chiave: string) { if (await imp(chiave)) return false; await setImp(chiave, now()); return true; }
+async function promemoria(coda: Avviso[], forza = '') {
+  const t = oggi(), ora = oraRoma(), fatti: string[] = [];
+  const attivo = (d: D) => !['annullato', 'nondisp'].includes(d.stato);
+  if (forza === 'sera' || (ora === 19 && await unaVolta('promemoria:sera:' + t))) {
+    const dom = piuGiorni(t, 1);
+    const rows = (await query(null, 5)).map(r => toArray(r, true));
+    const liste = rows.filter(d => d.data === dom && ['confermato', 'pronto'].includes(d.stato) && !d.squadraInviata);
+    const attesa = rows.filter(d => d.data >= t && (d.stato === 'inviato' || d.modificato) && now() - Number(d.aggiornato || d.creato || 0) > 864e5);
+    if (liste.length) coda.push({ per: 'adm', sid: '', nome: 'Liste di domani', testo: 'Da inviare: ' + liste.map(d => d.struttura).join(', '), data: dom });
+    if (attesa.length) coda.push({ per: 'adm', sid: '', nome: 'Ordini in attesa', testo: attesa.length === 1 ? attesa[0].struttura + ' aspetta la conferma da più di un giorno' : attesa.length + ' ordini aspettano la conferma da più di un giorno', data: '' });
+    fatti.push('sera');
+  }
+  if (forza === 'mattina' || (ora === 10 && await unaVolta('promemoria:mattina:' + t))) {
+    const rows = (await query(null, 4)).map(r => toArray(r, true));
+    const daChiudere = rows.filter(d => d.data < t && d.data >= piuGiorni(t, -3) && attivo(d) && ['confermato', 'pronto'].includes(d.stato) && !d.chiusura && d.strutturaId !== 'occ');
+    const perStr: D = {}; daChiudere.forEach(d => { (perStr[d.strutturaId] = perStr[d.strutturaId] || []).push(d); });
+    for (const sid in perStr) {
+      const l = perStr[sid];
+      coda.push({ per: 'dir', sid, nome: l[0].struttura, testo: l.length === 1 ? 'Ricordatevi di chiudere il servizio: presenti e orari reali' : 'Ricordatevi di chiudere ' + l.length + ' servizi: presenti e orari reali', data: l.length === 1 ? l[0].data : '' });
+    }
+    fatti.push('mattina');
+  }
+  return { fatti, avvisi: coda.length };
+}
+async function cronOk(req: Request) {
+  const s = await imp('cron_segreto'); const h = req.headers.get('x-cron') || '';
+  return typeof s === 'string' && s.length >= 32 && h === s;
+}
 async function rubrica() { const r = must(await sb.from('persone').select('nome').order('nome').limit(5000)) as D[]; return r.map(x => x.nome); }
 // ---------- accesso del titolare ----------
 // amministratore (titolare o secondo amministratore) oppure ordini (solo dashboard ordini)
@@ -642,6 +675,12 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ name: s.nome + ' · Boffa Eventi', short_name: s.nome.slice(0, 14), lang: 'it', id: start, start_url: start, scope: o + '/s/', display: 'standalone', background_color: '#111111', theme_color: '#111111',
         icons: [192, 512].map(n => ({ src: `${o}/assets/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })).concat([192, 512].map(n => ({ src: `${o}/assets/icon-maskable-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'maskable' }))) }),
         { headers: { ...CORS, 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    if (path === '/promemoria') {
+      if (req.method !== 'POST' || !(await cronOk(req))) throw new Err('Non trovato', 404);
+      const r = await promemoria(coda, String(body.forza || ''));
+      if (coda.length) await inviaPush(coda);
+      return json(r);
     }
     if (path === '/config') { return json({ vapid: (await vapid()).pub, oggi: oggi(), eventi: EVENTI, ruoli: RUOLI, maxTurni: MAX_TURNI }); }
     if (!m) throw new Err('Non trovato', 404);

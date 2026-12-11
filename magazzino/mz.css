@@ -64,3 +64,39 @@
 .mz-giorno .inp{width:auto;flex:0 1 190px;min-height:44px}
 .bop-sheet input[type=date]{min-width:0;max-width:100%;box-sizing:border-box}
 .bop-two>label{min-width:0}
+/* azioni principali sempre in basso, sotto il pollice */
+.bop-sheet .sh-act{position:sticky;bottom:calc(-24px - var(--safe-b));z-index:3;display:flex;gap:10px;align-items:center;margin:22px -18px calc(-24px - var(--safe-b));padding:14px 18px calc(14px + var(--safe-b));background:linear-gradient(to bottom,rgba(17,17,17,0),var(--bg) 26%)}
+.bop-sheet .sh-act .btn.wide{flex:1;margin:0}
+.bop-sheet .sh-act .btn.sm{flex:0 0 auto;min-height:52px}
+.mz-sugs{padding:0 0 14px!important;margin-top:-8px}
+/* stato dell'evento con l'azione del momento */
+.mz-evstato{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px;padding:16px;border-radius:16px;border:1px solid var(--line2);background:var(--panel)}
+.mz-evstato b{display:block;margin-top:6px;font:600 17px/1.2 var(--display);letter-spacing:.03em}
+.mz-evstato.on{background:#fff;color:#111;border-color:#fff}.mz-evstato.on .t-label{color:#3A3A3A}
+.mz-evstato.on .btn{background:#111;color:#fff;border-color:#111}
+.mz-evstato.off{opacity:.7}
+.mz-evstato .btn{flex:0 0 auto;min-height:48px;gap:8px}
+.mz-evstato .btn svg{width:17px;height:17px}
+.mz-chiama{min-height:52px;align-self:end;margin-bottom:18px;display:inline-flex;align-items:center;justify-content:center}
+.mz-annulla{display:block;margin:6px auto 0;color:var(--dim)}
+/* carico con le spunte */
+.mz-carico{display:flex;flex-direction:column;gap:10px}
+.mz-ck-row{display:flex;align-items:flex-start;gap:14px;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);text-align:left;cursor:pointer;font:inherit}
+.mz-ck-row .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.mz-ck-row .body b{font-weight:500;font-size:16px}
+.mz-ck-row .sub{font-size:13px;color:var(--soft)}
+.mz-ck{flex:0 0 28px;height:28px;border-radius:8px;border:1.5px solid var(--line2);display:grid;place-items:center;margin-top:1px}
+.mz-ck svg{width:18px;height:18px}
+.mz-ck-row.on{border-color:#fff}.mz-ck-row.on .mz-ck{background:#fff;color:#111;border-color:#fff}
+.mz-ck-row.on .body b{opacity:.6;text-decoration:line-through}
+.mz-ck-row.ko{border-color:#ff6b6f}
+/* da sistemare */
+.mz-fix .body{gap:6px}
+.mz-fix-act{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.mz-fix-act .btn{min-height:44px}
+.mz-mini{display:flex;align-items:center;gap:4px}
+.mz-mini button,.bop-step .ctl button{min-width:44px;min-height:44px}
+.mz-mini button{border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--fg);display:grid;place-items:center}
+.mz-mini button svg{width:16px;height:16px}
+.mz-mini .mz-num{min-width:36px;text-align:center;font:600 18px var(--display)}
+.mz-chiama{text-decoration:none}
