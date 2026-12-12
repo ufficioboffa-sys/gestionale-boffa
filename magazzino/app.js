@@ -68,20 +68,20 @@ function home(){
  const st=id=>ST.find(x=>x.id===id);
  return head('Oggi · '+dayLong(),'Magazzino')+
  (ITEMS.length?'':`<button class="bop-banner" data-go="ges">${ico('box')}<div><b>Aggiungi il primo articolo</b><span>Da Gestione › Nuovo articolo: le quantità iniziali entrano come carico.</span></div>${ico('next')}</button>`)+
- `<div class="bop-hero"><span class="t-label">Noleggio attrezzature</span><div class="mz-hero-top"><div><p class="t-big">${fmt(all)} pezzi</p><p class="meta">${fmt(inM)} in magazzino · ${fmt(all-inM)} fuori</p></div>
+ `<div class="rg-grid mz-dash"><div class="bop-hero"><span class="t-label">Noleggio attrezzature</span><div class="mz-hero-top"><div><p class="t-big">${fmt(all)} pezzi</p><p class="meta">${fmt(inM)} in magazzino · ${fmt(all-inM)} fuori</p></div>
  <div class="mz-bar big">${ALL.map(m=>`<i style="width:${sumIn(m.id)/(all||1)*100}%;background:${m.c==='#ffffff'?'#111':m.c}"></i>`).join('')}</div></div>
- <div class="row">${MAG.map(m=>`<button data-mag="${m.id}"><b>${fmt(sumIn(m.id))}</b><span>${esc(m.nome)}</span></button>`).join('')}</div></div>
- <div class="bop-kpis k4" style="margin:22px 0 22px">
+</div>
+ <aside class="rg-side"><div class="bop-kpis rg-num rg-num4">
  ${kpi('A noleggio',fmt(sumIn('nol')),'pezzi fuori',st('nol')?'data-mag="nol"':'')}
  ${kpi('Rientri',rit.length,rit.length?'in ritardo':'nessun ritardo','data-ritardi',rit.length>0)}
  ${kpi('Da sistemare',fmt(sumIn('man')),'pezzi in manutenzione','data-fix',sumIn('man')>0)}
  ${kpi('Smarriti',fmt(sumIn('sma')),'pezzi',st('sma')?'data-mag="sma"':'',sumIn('sma')>0)}
  </div>`+
- sec('Magazzini','<button data-add="mag">+ Aggiungi</button>')+
+ '<section>'+sec('Magazzini','<button data-add="mag">+ Aggiungi</button>')+
  `<div class="bop-list">${MAG.map(m=>{const n=sumIn(m.id),a=ITEMS.filter(i=>qIn(i,m.id)>0).length;
-  return `<button class="bop-row" data-mag="${m.id}"><div class="body"><div class="top"><span class="name">${dot(m.c)}${esc(m.nome)}</span></div><span class="sub2">${plur(a,'articolo','articoli')}</span></div><div class="mz-q">${fmt(n)}<small>pezzi</small></div></button>`}).join('')||empty('Nessun magazzino','Aggiungilo da Gestione.')}</div>`+
+  return `<button class="bop-row" data-mag="${m.id}"><div class="body"><div class="top"><span class="name">${dot(m.c)}${esc(m.nome)}</span></div><span class="sub2">${plur(a,'articolo','articoli')}</span></div><div class="mz-q">${fmt(n)}<small>pezzi</small></div></button>`}).join('')||empty('Nessun magazzino','Aggiungilo da Gestione.')}</div></section></aside><div class="rg-main">`+
  (()=>{const p=prossimi().slice(0,3);return sec('Prossimi eventi','<button data-go="eve">Tutti</button>')+(p.length?`<div class="bop-list">${p.map(evRow).join('')}</div>`:empty('Nessun evento in programma','Da Eventi prenoti i pezzi per data, così non li prometti due volte.'))})()+
- sec('Ultimi movimenti','<button data-go="mov">Tutti</button>')+movRows(MOV.slice(0,4))}
+ sec('Ultimi movimenti','<button data-go="mov">Tutti</button>')+movRows(MOV.slice(0,4))+'</div></div>'}
 
 function art(){
  const q=S.q.toLowerCase();
@@ -663,7 +663,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=8cd8069f50']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=f6b7bbb9dc']);
  // aperto da un'etichetta: si va subito all'articolo
  const qe=new URLSearchParams(location.search).get('ev');if(qe){history.replaceState(null,'',location.pathname);S.v='eve';render();if(EVE.some(e=>e.id===qe))evApri(qe)}
  const qa=new URLSearchParams(location.search).get('a');if(qa){history.replaceState(null,'',location.pathname);const it=daCodice(qa);if(it)detail(it.c);else toast('Codice non trovato: '+qa,true)}
