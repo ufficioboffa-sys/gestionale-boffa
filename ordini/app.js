@@ -280,12 +280,12 @@
 		var n = [['regia', 'Ordini', 'list'], ['cal', 'Calendario', 'cal'], ['riepilogo', 'Riepilogo', 'chart'], ['strutture', 'Strutture', 'build']];
 		return isAdm() ? n : n.slice(0, 2);
 	}
-	var SOLO_ADM = ['riepilogo', 'strutture', 'persone', 'tabella'];
+	var SOLO_ADM = ['riepilogo', 'strutture', 'tabella'];
 
 	/* sezioni del gestionale: si aggiungono qui */
 	var MODULI = [
 		{ id: 'staffing', nome: 'Staffing', sub: 'Ordini delle strutture', ico: 'list', attivo: true },
-		{ id: 'persone', nome: 'Persone', sub: 'Chi lavora con noi', ico: 'users', attivo: true, adm: true },
+		{ id: 'persone', nome: 'Persone', sub: 'Chi lavora con noi', ico: 'users', attivo: true },
 		{ id: 'magazzino', nome: 'Magazzino', sub: 'Noleggio attrezzature', ico: 'grid', attivo: true, adm: true, url: '/magazzino/' }
 	];
 	function moduli() { return MODULI.filter(function (m) { return !m.adm || isAdm(); }); }
@@ -294,7 +294,7 @@
 		var cur = m === modAttivo();
 		return h('button', { class: 'mod-it' + (cur ? ' on' : '') + (m.attivo ? '' : ' off'), role: 'menuitem', disabled: !m.attivo && !cur,
 			onclick: function () { if (chiudi) chiudi(); if (cur) return; if (m.url) { root.classList.add('gx-esce'); location.href = m.url; return; } if (!m.attivo) { toast(m.nome + ' è in arrivo'); return; } go(m.id === 'persone' ? 'persone' : 'regia'); } },
-			ico(m.ico), h('span', null, h('b', { text: m.nome }), h('small', { text: cur ? 'Aperto ora' : m.sub })), cur ? ico('check') : null);
+			ico(m.ico), h('span', null, h('b', { text: m.nome }), h('small', { text: m.sub })), cur ? ico('check') : null);
 	}
 	function voceEsci() {
 		if (!C.esci) return null;
@@ -700,7 +700,7 @@
 		return h('div', { class: 'bop-week' }, [0, 1, 2, 3, 4, 5, 6].map(function (i) {
 			var d = addDays(m, i), D = dt(d), c = cellInfo(d);
 			return h('button', { class: 'wd' + (d === t ? ' today' : '') + (c.n ? ' has' : '') + (d < t ? ' past' : '') + (sel === d ? ' sel' : ''), 'aria-pressed': sel === d ? 'true' : 'false', onclick: function () { if (pick) pick(d); else { S.calSel = d; S.calM = d.slice(0, 7); go('cal'); } } },
-				dotNew(giornoNuovo(d)), h('span', { text: GS[D.getDay()] }), h('b', { text: D.getDate() }), h('small', { text: c.n ? c.pers + (OWNER ? ' unità' : ' pers.') : '–' }));
+				dotNew(giornoNuovo(d)), h('span', { text: GS[D.getDay()] }), h('b', { text: D.getDate() }), h('small', null, c.n ? c.pers : '–', c.n ? h('em', { text: OWNER ? ' unità' : ' pers.' }) : null));
 		}));
 	}
 	function vCal() {
@@ -1404,12 +1404,31 @@
 
 	/* ---------- persone: chi lavora con noi, conta dei turni dalle liste nominativi ---------- */
 
+	// stesse informazioni di /admin/persone, calcolate dagli ordini dell'ultimo anno e dalla rubrica
+	function persLocale() {
+		var ch = function (n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().toLowerCase(); };
+		var per = {}, pres = [];
+		(S.data.persone || []).forEach(function (n) { var k = ch(n); if (k.length >= 2) per[k] = { k: k, nome: n }; });
+		S.data.ordini.forEach(function (o) {
+			if (o.stato === 'annullato') return;
+			(o.nominativi || []).forEach(function (l, i) {
+				var visti = {}, t = (o.turni || [])[i] || {};
+				(l || []).forEach(function (n) {
+					var k = ch(n); if (k.length < 2 || visti[k]) return; visti[k] = 1;
+					if (!per[k]) per[k] = { k: k, nome: String(n).trim() };
+					pres.push({ k: k, o: o.id, d: o.data, s: o.strutturaId || '', sn: o.struttura || '', t: i + 1, f: (t.inizio || '') + '–' + (t.fine || '') });
+				});
+			});
+		});
+		return { persone: Object.keys(per).map(function (k) { return per[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome); }), presenze: pres };
+	}
 	function vPersone() {
 		var wrap = h('div'), t = today();
 		var F = S.pf || (S.pf = { per: t.slice(0, 7), str: '', q: '', vista: 'persone' });
 		// l'ultima copia salvata sul telefono si mostra subito, poi si aggiorna
 		if (!S.pers) { try { var cp = JSON.parse(localStorage.getItem('bop-c-persone') || 'null'); if (cp && cp.persone) { S.pers = cp; S.persLen = JSON.stringify(cp).length; } } catch (e) { } }
-		if (!S.pers || S.persFetch) {
+		if (!isAdm()) S.pers = persLocale(); // chi vede solo gli ordini: le persone si ricavano dagli ordini già caricati
+		else if (!S.pers || S.persFetch) {
 			S.persFetch = false;
 			api('/admin/persone').then(function (r) { var prima = !S.pers; S.pers = r; if (S.view === 'persone' && !S.sheet && !S.wiz && (prima || JSON.stringify(r).length !== S.persLen)) { S.anim = prima; render(); } S.persLen = JSON.stringify(r).length; try { localStorage.setItem('bop-c-persone', JSON.stringify(r)); } catch (e) { } },
 				function (e) { toast(e.message, true); });

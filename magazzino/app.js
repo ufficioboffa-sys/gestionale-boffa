@@ -470,7 +470,7 @@ function toast(msg,err){const o=document.querySelector('.bop-toast');if(o)o.remo
 const MODULI=[{id:'staffing',nome:'Staffing',sub:'Ordini delle strutture',ico:'list',url:'/'},{id:'persone',nome:'Persone',sub:'Chi lavora con noi',ico:'users',url:'/#persone'},{id:'magazzino',nome:'Magazzino',sub:'Noleggio attrezzature',ico:'grid',url:'/magazzino/'}];
 const voceEsci=()=>`<button class="mod-it mod-out" role="menuitem" data-logout>${ico('out')}<span><b>Esci</b><small>${esc(ME.nome||ME.email)}</small></span></button>`;
 const NAV=[['home','Magazzini','home'],['art','Articoli','box'],['eve','Eventi','cal'],['ges','Gestione','sliders']];
-const voce=m=>{const cur=m.id==='magazzino';return `<button class="mod-it${cur?' on':''}" role="menuitem" data-mod="${m.url}">${ico(m.ico)}<span><b>${m.nome}</b><small>${cur?'Aperto ora':m.sub}</small></span>${cur?ico('check'):''}</button>`};
+const voce=m=>{const cur=m.id==='magazzino';return `<button class="mod-it${cur?' on':''}" role="menuitem" data-mod="${m.url}">${ico(m.ico)}<span><b>${m.nome}</b><small>${m.sub}</small></span>${cur?ico('check'):''}</button>`};
 const navBtn=n=>`<button data-v="${n[0]}" class="${S.v===n[0]?'on':''}">${ico(n[2])}${n[1]}</button>`;
 function cornice(){
  const r=root.querySelector('.bop-top .top-r'),rit=ritardi().length;
@@ -663,7 +663,7 @@ accesso({ruoli:['amministratore','magazzino'],vai:{struttura:'/area/',ordini:'/'
  cornice();if(copia){render();splashOut()}else scheletro();
  try{if(await load()||!copia){cornice();render()}}
  catch(e){console.error(e);if(!copia)swapMain(`<main class="bop-main"><div class="bop-gate" style="padding-top:12vh"><h1>Non disponibile</h1><p>Non riesco a caricare i dati.</p><div style="margin-top:24px"><button class="btn ghost" onclick="location.reload()">Riprova</button></div></div></main>`);else toast('Senza rete: stai vedendo gli ultimi dati',true)}
- splashOut();prepara(['/','/ordini/app.min.js?v=f6b7bbb9dc']);
+ splashOut();prepara(['/','/ordini/app.min.js?v=355e619d34']);
  // aperto da un'etichetta: si va subito all'articolo
  const qe=new URLSearchParams(location.search).get('ev');if(qe){history.replaceState(null,'',location.pathname);S.v='eve';render();if(EVE.some(e=>e.id===qe))evApri(qe)}
  const qa=new URLSearchParams(location.search).get('a');if(qa){history.replaceState(null,'',location.pathname);const it=daCodice(qa);if(it)detail(it.c);else toast('Codice non trovato: '+qa,true)}
