@@ -24,6 +24,7 @@
     if (subito) { void pill.offsetWidth; pill.classList.remove('no-anim'); }
   }
   function aggancia(inn) {
+    salva();
     if (!MQ.matches) return;
     var pill = inn.querySelector(':scope > .nav-pill');
     if (!pill) {
@@ -52,6 +53,16 @@
       [].forEach.call(inn.querySelectorAll(':scope > button, .nav-mod .mod-it, .nav-mod .mod-lab'), function (el, i) { el.style.setProperty('--i', i); el.classList.add('nav-in'); });
     }
     requestAnimationFrame(function () { torna(inn); });
+  }
+  // ricorda il menu com'è adesso: al prossimo caricamento compare già uguale (vale anche sul telefono)
+  function salva() {
+    try {
+      var w = app.querySelector('.who'), m = app.querySelector('.nav-mod');
+      if (!w || !m || /Gestionale/.test((w.querySelector('b') || {}).textContent || '')) return;
+      var mm = m.cloneNode(true); [].forEach.call(mm.querySelectorAll('.nav-in'), function (x) { x.classList.remove('nav-in'); x.style.removeProperty('--i'); });
+      [].forEach.call(mm.querySelectorAll('[title]'), function (x) { x.removeAttribute('title'); });
+      localStorage.setItem('gx-cache-shell' + location.pathname + (location.hash === '#persone' ? '#persone' : ''), JSON.stringify({ who: w.innerHTML, mod: mm.outerHTML }));
+    } catch (e) {}
   }
   // con il menu ridotto il nome della voce compare passandoci sopra
   function titoli(inn) {
@@ -93,6 +104,17 @@
   }
   new MutationObserver(guarda).observe(app, { childList: true });
   guarda();
+  setTimeout(salva, 4000);
+  // l'altra sezione si prepara in silenzio quando questa è già pronta: il passaggio Staffing ⇄ Magazzino è immediato
+  setTimeout(function () {
+    try {
+      if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) return;
+      var altra = /^\/magazzino/.test(location.pathname) ? '/' : '/magazzino/';
+      var s = document.createElement('script'); s.type = 'speculationrules';
+      s.textContent = JSON.stringify({ prerender: [{ urls: [altra], eagerness: 'eager' }] });
+      document.head.appendChild(s);
+    } catch (e) {}
+  }, 3000);
   MQ.addEventListener && MQ.addEventListener('change', guarda);
   window.addEventListener('resize', function () { var inn = app.querySelector('.bop-nav-in'); if (inn) torna(inn); });
 })();

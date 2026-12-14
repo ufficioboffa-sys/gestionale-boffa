@@ -1257,3 +1257,26 @@ body.bop-body{overscroll-behavior-y:none}
 .rg-main>.bop-sec:first-child{margin-top:0}
 @media (min-width:1100px){.mz-dash .rg-side .bop-row{padding:12px 14px}}
 .rg-num .bop-kpi.alert .t-num::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--fg);margin-left:8px;vertical-align:middle;animation:bop-ping 1.8s ease-out infinite}
+/* testi dei pulsanti centrati davvero: la spaziatura delle maiuscole lascia spazio solo a destra, si compensa a sinistra */
+.bop .btn{text-indent:.24em}
+.bop .btn.wide{text-indent:.03em}
+.bop .bop-seg button{font-size:11.5px;letter-spacing:.16em;text-indent:.16em;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.bop-tabs button{text-indent:.24em}
+.bop-chip,.bop-seg button,.bop .btn{text-align:center}
+.bop-week .wd small{white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:100%}
+.bop-week .wd small em{font-style:normal}
+@media (max-width:759px){.bop-week .wd small em{display:none}}
+/* fluidità: niente vetro sfocato (pesante da ridisegnare sul telefono), stesso aspetto con fondi pieni */
+.bop-top,.bop-nav,.bop-sheet-bg,.bop-mod-menu,.bop-toast{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.bop-top{background:rgba(17,17,17,.97)}
+.bop-nav{background:linear-gradient(180deg,#2a2a2a,#1a1a1a)}
+.bop-sheet-bg{background:rgba(0,0,0,.62)}
+.bop-mod-menu{background:#1f1f1f}
+@media (min-width:1024px){.bop-full .bop-nav{background:linear-gradient(180deg,#242424,#171717)}}
+.bop-main.enter > div > *{animation-duration:.26s}
+.bop-main.enter > div > *:nth-child(2){animation-delay:.02s}
+.bop-main.enter > div > *:nth-child(3){animation-delay:.04s}
+.bop-main.enter > div > *:nth-child(4){animation-delay:.06s}
+.bop-main.enter > div > *:nth-child(5){animation-delay:.08s}
+.bop-main.enter > div > *:nth-child(6){animation-delay:.1s}
+.bop-main.enter > div > *:nth-child(n+7){animation-delay:.12s}

@@ -1,6 +1,6 @@
 // Boffa Gestionale: notifiche dell'app e copia dei file per aprirsi anche con rete debole.
 // I dati arrivano sempre dal database, mai dalla copia.
-const C = 'boffa-gestionale-v4';
+const C = 'boffa-gestionale-v5';
 // pagine: sempre dalla rete (così arrivano subito gli aggiornamenti), dalla copia solo senza rete
 const PAGINE = ['/', '/magazzino/', '/area/', '/s.html'];
 // file con ?v=impronta, font e librerie non cambiano mai a parità di indirizzo: si prendono dalla copia, al volo
@@ -12,8 +12,12 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   if (FISSO(u)) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(x => salva(e.request, x)))); return; }
-  e.respondWith(fetch(e.request).then(r => salva(e.request, r))
-    .catch(() => caches.match(e.request).then(r => r || (u.pathname.startsWith('/s/') ? caches.match('/s.html') : caches.match(u.pathname.startsWith('/magazzino') ? '/magazzino/' : u.pathname.startsWith('/area') ? '/area/' : '/')))));
+  const copia = () => caches.match(e.request).then(r => r || (u.pathname.startsWith('/s/') ? caches.match('/s.html') : caches.match(u.pathname.startsWith('/magazzino') ? '/magazzino/' : u.pathname.startsWith('/area') ? '/area/' : '/')));
+  const rete = fetch(e.request).then(r => salva(e.request, r));
+  // rete lenta: dopo 1,2 secondi si apre la copia e intanto la rete aggiorna per la volta dopo
+  const lenta = new Promise(ok => setTimeout(() => copia().then(r => r && ok(r)), 1200));
+  e.respondWith(Promise.race([rete, lenta]).catch(() => copia()));
+  e.waitUntil(rete.catch(() => {}));
 });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
